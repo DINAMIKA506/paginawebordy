@@ -122,6 +122,19 @@ test("Avvo organiza publicaciones en seis calendarios de cliente", () => {
   assert.match(usersApi, /templateKey === "avvo" \? \["content"\]/);
 });
 
+test("una cuenta Avvo antigua se migra sin tocar Círculos", () => {
+  const { buildOceanTemplate, specializeKnownOcean } = require("../lib/templates");
+  const legacyAvvo = buildOceanTemplate({ displayName: "Avvo", spaceName: "Océano Avvo", templateKey: "general", modules: ["library", "tasks", "content"] });
+  legacyAvvo.contentItems.push({ id: "content-1", type: "social", title: "Se conserva", date: "2026-12-07" });
+  const migrated = specializeKnownOcean(legacyAvvo, { email: "avvocr@gmail.com", display_name: "Avvo" });
+  assert.equal(migrated.templateKey, "avvo");
+  assert.deepEqual(migrated.modules, ["content"]);
+  assert.deepEqual(migrated.folders, []);
+  assert.equal(migrated.contentItems[0].title, "Se conserva");
+  const circulos = buildOceanTemplate({ displayName: "Círculos 3:33", spaceName: "Océano Círculos 3:33", templateKey: "circulos333" });
+  assert.strictEqual(specializeKnownOcean(circulos, { email: "mujeresmusicamagia@gmail.com" }), circulos);
+});
+
 test("el dashboard móvil siempre permite abrir secciones y volver a Inicio", () => {
   const app = read("app.js");
   const css = read("styles.css");
