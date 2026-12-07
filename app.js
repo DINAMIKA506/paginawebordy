@@ -16,8 +16,8 @@ const ORDY_ASSETS = {
   logo: "/assets/ordy/logo-horizontal.png",
   notes: "/assets/ordy/notas.png",
 };
-const ORDY_THEME = { primary: "#4e4bf7", secondary: "#b1b1fc", surface: "#f6f7fc", ink: "#172052" };
-const CIRCULOS_THEME = { primary: "#ff8aca", secondary: "#463755", surface: "#f9f1e9", ink: "#231f20" };
+const ORDY_THEME = { primary: "#4e4bf7", secondary: "#b1b1fc", surface: "#f6f7fc", panel: "#ffffff", sidebar: "#172354", sidebarInk: "#ffffff", ink: "#172052" };
+const CIRCULOS_THEME = { primary: "#ff8aca", secondary: "#463755", surface: "#f9f1e9", panel: "#ffffff", sidebar: "#463755", sidebarInk: "#f4e9ef", ink: "#231f20" };
 const AVVO_CONTENT_CLIENTS = [
   { key: "avvo", name: "Avvo" },
   { key: "cranium", name: "Cranium" },
@@ -85,6 +85,9 @@ function initialState(displayName = "Vos", spaceName = "Mi océano") {
       primary: "#4e4bf7",
       secondary: "#b1b1fc",
       surface: "#f6f7fc",
+      panel: "#ffffff",
+      sidebar: "#172354",
+      sidebarInk: "#ffffff",
       ink: "#172052",
     },
     folders: [
@@ -142,7 +145,7 @@ function normalizeOceanState(saved) {
   if (saved.templateKey === "circulos333") {
     saved.modules = [...new Set([...saved.modules, "content", "team", "library", "tasks"])];
     if (previousVersion < 4 && !saved.team.length) saved.team = starterCirculosTeam();
-    saved.settings = { ...saved.settings, avatar: ORDY_ASSETS.avatar, ...CIRCULOS_THEME };
+    saved.settings = { ...CIRCULOS_THEME, ...saved.settings, avatar: ORDY_ASSETS.avatar };
     saved.folders.forEach((folder) => {
       if (folder.module === "library") {
         folder.icon = "B";
@@ -154,17 +157,16 @@ function normalizeOceanState(saved) {
     saved.modules = ["content"];
     saved.contentClients = AVVO_CONTENT_CLIENTS.map((client) => ({ ...client }));
     saved.contentItems.forEach((item) => { if (!item.clientKey) item.clientKey = "avvo"; });
-    saved.settings = {
-      ...saved.settings,
-      avatar: ORDY_ASSETS.avatar,
-      spaceName: saved.settings?.spaceName || "Océano Avvo",
-      spacePhrase: "Cronogramas de contenido por cliente",
-      welcome: "Cada cliente tiene su propio calendario para que títulos, copies y enlaces de Canva estén siempre a mano.",
-      ...ORDY_THEME,
-    };
+    saved.settings = { ...ORDY_THEME, ...saved.settings, avatar: ORDY_ASSETS.avatar };
+    saved.settings.spaceName ||= "Océano Avvo";
+    saved.settings.spacePhrase ||= "Cronogramas de contenido por cliente";
+    saved.settings.welcome ||= "Cada cliente tiene su propio calendario para que títulos, copies y enlaces de Canva estén siempre a mano.";
   } else {
     saved.settings.avatar = ORDY_ASSETS.avatar;
     saved.settings.surface ||= ORDY_THEME.surface;
+    saved.settings.panel ||= ORDY_THEME.panel;
+    saved.settings.sidebar ||= ORDY_THEME.sidebar;
+    saved.settings.sidebarInk ||= ORDY_THEME.sidebarInk;
     saved.settings.ink ||= ORDY_THEME.ink;
   }
   return saved;
@@ -262,6 +264,9 @@ function applyTheme() {
   document.documentElement.style.setProperty("--primary", theme.primary);
   document.documentElement.style.setProperty("--secondary", theme.secondary);
   document.documentElement.style.setProperty("--wash", theme.surface);
+  document.documentElement.style.setProperty("--surface", theme.panel);
+  document.documentElement.style.setProperty("--sidebar", theme.sidebar);
+  document.documentElement.style.setProperty("--sidebar-ink", theme.sidebarInk);
   document.documentElement.style.setProperty("--ink", theme.ink);
   document.documentElement.style.setProperty("--ink-2", theme.ink);
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.primary);
@@ -382,7 +387,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${isAvvoOcean() ? "" : navButton("settings", "Configurar")}`;
+  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
@@ -669,12 +674,22 @@ function renderQuick() {
   return `<header class="view-head"><div><h2>Accesos rápidos</h2><p>Lo más importante de tu océano, sin abrir cinco carpetas.</p></div><div class="head-actions"><button class="btn btn-primary btn-small" data-action="open-link-form">＋ Guardar link</button></div></header>${links.length ? `<section class="quick-grid">${links.map((link) => `<article class="quick-card"><span class="quick-icon">↗</span><h3>${esc(link.title)}</h3><p>${esc(link.note || `${link.folderName} · ${link.subfolderName}`)}</p><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Abrir ${esc(domain(link.url))} →</a></article>`).join("")}</section>` : emptyState(ORDY_ASSETS.avatar, "Todavía no hay accesos rápidos", "Marcá un link con importancia alta y aparecerá acá.")}`;
 }
 
+function themeColorField(name, label, help, value) {
+  return `<div class="field-group theme-color-field"><label for="${name}">${esc(label)}</label><div class="color-field"><input id="${name}" name="${name}" type="color" value="${esc(value)}" data-action="theme-color" /><output for="${name}" data-theme-value="${name}">${esc(value)}</output></div><p class="form-hint">${esc(help)}</p></div>`;
+}
+
 function renderSettings() {
-  const s = state.settings;
-  const colorFields = isCirculosOcean()
-    ? `<div class="field-group full"><div class="brand-lock"><span class="brand-swatch" aria-hidden="true"></span><div><b>Identidad visual de Círculos aplicada</b><p>Rosa, berenjena y arena se mantienen vinculados a este espacio.</p></div></div><input type="hidden" name="primary" value="${CIRCULOS_THEME.primary}" /><input type="hidden" name="secondary" value="${CIRCULOS_THEME.secondary}" /></div>`
-    : `<div class="field-group"><label for="primary">Color principal</label><div class="color-field"><input id="primary" name="primary" type="color" value="${esc(s.primary)}" /><input class="field" value="${esc(s.primary)}" disabled /></div></div><div class="field-group"><label for="secondary">Color secundario</label><div class="color-field"><input id="secondary" name="secondary" type="color" value="${esc(s.secondary)}" /><input class="field" value="${esc(s.secondary)}" disabled /></div></div>`;
-  return `<header class="view-head"><div><h2>Configuración</h2><p>Personalizá la identidad básica de este espacio.</p></div></header><section class="settings-grid"><article class="preview-card"><div class="preview-avatar"><img src="${ORDY_ASSETS.avatar}" alt="Ordy" /></div><h3>${esc(s.spaceName)}</h3><b>${esc(s.spacePhrase)}</b><p>${esc(s.welcome)}</p></article><form class="panel" data-form="settings"><div class="form-grid"><div class="field-group"><label for="userName">Nombre del usuario</label><input class="field" id="userName" name="userName" required value="${esc(s.userName)}" /></div><div class="field-group"><label>Acompañante del espacio</label><div class="ordy-fixed"><img src="${ORDY_ASSETS.avatar}" alt="" /><span>Ordy oficial</span></div></div><div class="field-group"><label for="spaceName">Nombre del espacio</label><input class="field" id="spaceName" name="spaceName" required value="${esc(s.spaceName)}" /></div><div class="field-group"><label for="spacePhrase">Frase del espacio</label><input class="field" id="spacePhrase" name="spacePhrase" required value="${esc(s.spacePhrase)}" /></div><div class="field-group full"><label for="welcome">Mensaje de bienvenida</label><textarea class="field" id="welcome" name="welcome" required>${esc(s.welcome)}</textarea></div>${colorFields}</div><div class="settings-actions"><button class="btn btn-quiet" type="button" data-action="reset-space">Restaurar piloto</button><button class="btn btn-primary" type="submit">Guardar cambios</button></div></form></section>`;
+  const s = { ...ORDY_THEME, ...state.settings };
+  const colorFields = [
+    ["surface", "Fondo general", "El color detrás de calendarios y tarjetas."],
+    ["panel", "Tarjetas y paneles", "El color de las superficies donde vive la información."],
+    ["sidebar", "Barra lateral", "El panel de navegación de la izquierda; en celular aparece abajo."],
+    ["sidebarInk", "Texto de navegación", "Íconos y palabras dentro de la barra lateral."],
+    ["ink", "Textos principales", "Títulos y contenido de todo el océano."],
+    ["primary", "Botones y acentos", "Acciones principales, selección y elementos destacados."],
+    ["secondary", "Detalles secundarios", "Degradados, apoyos visuales y elementos suaves."],
+  ].map(([name, label, help]) => themeColorField(name, label, help, s[name])).join("");
+  return `<header class="view-head"><div><h2>Apariencia de tu océano</h2><p>Elegí una combinación que se sienta propia. Los cambios solo afectan este espacio.</p></div></header><section class="settings-grid"><article class="preview-card theme-preview" style="--preview-bg:${esc(s.surface)};--preview-panel:${esc(s.panel)};--preview-sidebar:${esc(s.sidebar)};--preview-sidebar-ink:${esc(s.sidebarInk)};--preview-ink:${esc(s.ink)};--preview-primary:${esc(s.primary)}"><div class="preview-avatar"><img src="${ORDY_ASSETS.avatar}" alt="Ordy" /></div><h3>${esc(s.spaceName)}</h3><b>${esc(s.spacePhrase)}</b><p>${esc(s.welcome)}</p><div class="theme-miniature" aria-label="Vista previa de la combinación"><span><i></i><i></i><i></i></span><section><b></b><p></p><button type="button" tabindex="-1">Acción</button></section></div></article><form class="panel" data-form="settings"><div class="form-grid"><div class="field-group"><label for="userName">Nombre del usuario</label><input class="field" id="userName" name="userName" required value="${esc(s.userName)}" /></div><div class="field-group"><label>Acompañante del espacio</label><div class="ordy-fixed"><img src="${ORDY_ASSETS.avatar}" alt="" /><span>Ordy oficial</span></div></div><div class="field-group"><label for="spaceName">Nombre del espacio</label><input class="field" id="spaceName" name="spaceName" required value="${esc(s.spaceName)}" /></div><div class="field-group"><label for="spacePhrase">Frase del espacio</label><input class="field" id="spacePhrase" name="spacePhrase" required value="${esc(s.spacePhrase)}" /></div><div class="field-group full"><label for="welcome">Mensaje de bienvenida</label><textarea class="field" id="welcome" name="welcome" required>${esc(s.welcome)}</textarea></div><fieldset class="field-group full appearance-fieldset"><legend>Colores del espacio</legend><p>Podés cambiar cada parte por separado y volver a la paleta original cuando querás.</p><div class="theme-color-grid">${colorFields}</div></fieldset></div><div class="settings-actions"><button class="btn btn-quiet" type="button" data-action="reset-theme">Restaurar colores originales</button><button class="btn btn-primary" type="submit">Guardar apariencia</button></div></form></section>`;
 }
 
 function openHumanChat() {
@@ -823,6 +838,7 @@ app.addEventListener("click", (event) => {
   if (action === "filter-person-tasks") { ui.view = "tasks"; ui.taskView = "assignee"; ui.taskAssignee = trigger.dataset.person; render(); }
   if (action === "task-date") { ui.taskDate = trigger.dataset.value; render(); }
   if (action === "task-view") { ui.taskView = trigger.dataset.value; render(); }
+  if (action === "reset-theme") resetTheme();
   if (action === "reset-space") resetSpace();
 });
 
@@ -861,6 +877,17 @@ document.addEventListener("input", (event) => {
   if (action === "library-search") { ui.libraryQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="library-search"]'); input?.focus(); input?.setSelectionRange(ui.libraryQuery.length, ui.libraryQuery.length); }); }
   if (action === "task-search") { ui.taskQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="task-search"]'); input?.focus(); input?.setSelectionRange(ui.taskQuery.length, ui.taskQuery.length); }); }
   if (action === "global-search" && event.target.value.trim()) { const value = event.target.value.trim(); ui.libraryQuery = value; ui.taskQuery = value; }
+  if (action === "theme-color") {
+    const cssVars = { primary: "--primary", secondary: "--secondary", surface: "--wash", panel: "--surface", sidebar: "--sidebar", sidebarInk: "--sidebar-ink", ink: "--ink" };
+    const previewVars = { primary: "--preview-primary", surface: "--preview-bg", panel: "--preview-panel", sidebar: "--preview-sidebar", sidebarInk: "--preview-sidebar-ink", ink: "--preview-ink" };
+    const name = event.target.name;
+    if (cssVars[name]) document.documentElement.style.setProperty(cssVars[name], event.target.value);
+    if (name === "ink") document.documentElement.style.setProperty("--ink-2", event.target.value);
+    const output = document.querySelector(`[data-theme-value="${name}"]`);
+    if (output) output.textContent = event.target.value;
+    const preview = document.querySelector(".theme-preview");
+    if (preview && previewVars[name]) preview.style.setProperty(previewVars[name], event.target.value);
+  }
 });
 
 document.addEventListener("change", (event) => {
@@ -1082,9 +1109,24 @@ function toggleTask(id) {
 }
 
 function saveSettings(data) {
-  const theme = isCirculosOcean() ? CIRCULOS_THEME : { ...ORDY_THEME, primary: data.primary, secondary: data.secondary };
+  const theme = {
+    primary: data.primary,
+    secondary: data.secondary,
+    surface: data.surface,
+    panel: data.panel,
+    sidebar: data.sidebar,
+    sidebarInk: data.sidebarInk,
+    ink: data.ink,
+  };
   state.settings = { ...state.settings, ...theme, userName: data.userName.trim(), spaceName: data.spaceName.trim(), spacePhrase: data.spacePhrase.trim(), welcome: data.welcome.trim(), avatar: ORDY_ASSETS.avatar };
-  persist("Espacio personalizado"); render();
+  persist("Apariencia guardada"); render();
+}
+
+function resetTheme() {
+  const defaults = isCirculosOcean() ? CIRCULOS_THEME : ORDY_THEME;
+  state.settings = { ...state.settings, ...defaults };
+  persist("Colores originales restaurados");
+  render();
 }
 
 function resetSpace() {

@@ -144,3 +144,20 @@ test("el dashboard móvil siempre permite abrir secciones y volver a Inicio", ()
   assert.match(app, /window\.addEventListener\("popstate"/);
   assert.match(css, /@media \(max-width: 680px\)[\s\S]*\.mobile-workspace-tools/);
 });
+
+test("cada cliente puede personalizar toda la paleta sin perder datos", () => {
+  const app = read("app.js");
+  const css = read("styles.css");
+  const templates = read("lib/templates.js");
+  for (const field of ["primary", "secondary", "surface", "panel", "sidebar", "sidebarInk", "ink"]) {
+    assert.match(app, new RegExp(`\\["${field}",`));
+    assert.match(templates, new RegExp(`${field}:`));
+  }
+  assert.match(app, /navButton\("settings", "Apariencia"\)/);
+  assert.match(app, /function resetTheme/);
+  assert.match(app, /Restaurar colores originales/);
+  assert.doesNotMatch(app, /Identidad visual de Círculos aplicada/);
+  assert.match(css, /--sidebar:/);
+  assert.match(css, /background: var\(--surface\)/);
+  assert.match(css, /background: var\(--sidebar\)/);
+});
