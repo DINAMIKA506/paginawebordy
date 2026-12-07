@@ -561,6 +561,25 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .content-agenda b, .content-agenda small, .people-workload b, .people-workload small { display: block; }
 .content-agenda small, .people-workload small { margin-top: 3px; color: var(--muted); font-size: 10px; }
 .content-agenda i { color: var(--muted); font-style: normal; }
+.brand-avvo .workspace-main { background: radial-gradient(circle at 92% 2%, rgba(177,177,252,.22), transparent 28%), #f7f7fc; }
+.brand-avvo .client-brand { border-color: rgba(255,255,255,.16); }
+.avvo-hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 28px; padding: 32px 36px; border-radius: 28px; color: white; background: linear-gradient(135deg, #172052, #4e4bf7); box-shadow: var(--shadow); }
+.avvo-hero h2 { margin: 8px 0 10px; font-size: clamp(36px, 5vw, 58px); letter-spacing: -.055em; }
+.avvo-hero p { max-width: 670px; margin: 0; color: rgba(255,255,255,.78); line-height: 1.55; }
+.avvo-hero .entry-kicker { color: #d9d9ff; }
+.avvo-folder-head { margin-bottom: 14px; }
+.avvo-client-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+.avvo-client-card { min-height: 128px; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 13px; padding: 20px; border: 1px solid var(--line); border-radius: 21px; color: var(--ink); background: white; box-shadow: var(--shadow-soft); text-align: left; transition: transform .2s ease, border-color .2s ease; }
+.avvo-client-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--primary) 45%, var(--line)); }
+.avvo-client-card > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; color: white; background: linear-gradient(135deg, var(--primary), var(--secondary)); font-size: 18px; font-weight: 850; }
+.avvo-client-card h3 { margin: 0 0 5px; font-size: 17px; }
+.avvo-client-card p, .avvo-client-card small { display: block; margin: 0; color: var(--muted); font-size: 10px; }
+.avvo-client-card small { margin-top: 5px; }
+.avvo-client-card i { color: var(--primary); font-size: 23px; font-style: normal; }
+.avvo-upcoming { margin-top: 2px; }
+.avvo-client-tabs { display: flex; gap: 8px; overflow-x: auto; margin: -4px 0 18px; padding-bottom: 3px; scrollbar-width: thin; }
+.avvo-client-tabs button { flex: 0 0 auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); background: white; font-size: 11px; font-weight: 800; }
+.avvo-client-tabs button.active { color: white; border-color: var(--primary); background: var(--primary); }
 .content-type { padding: 6px 8px; border-radius: 999px; font-size: 9px; font-weight: 850; }
 .type-social { color: #29559d; background: #e9f2ff; }
 .type-newsletter { color: #8343a2; background: #f7eefe; }
@@ -700,6 +719,7 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
   .admin-sidebar .side-foot button::after { content: "⇩"; font-size: 18px; }
   .admin-two { grid-template-columns: 1fr; }
   .chat-admin-layout { grid-template-columns: 290px minmax(0, 1fr); }
+  .avvo-client-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 680px) {
   .public-nav { height: 70px; padding: 0 16px; }
@@ -748,6 +768,9 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
   .space-title p, .save-state { display: none; }
   .view-head { align-items: flex-start; flex-direction: column; }
   .circulos-hero { min-height: 0; grid-template-columns: 1fr; padding: 29px 24px 0; }
+  .avvo-hero { align-items: flex-start; flex-direction: column; padding: 27px 23px; }
+  .avvo-hero .btn { width: 100%; }
+  .avvo-client-grid { grid-template-columns: 1fr; }
   .circulos-ordy { display: grid; grid-template-columns: 112px 1fr; align-items: center; justify-items: start; text-align: left; }
   .circulos-ordy img { width: 112px; height: 108px; margin: 0; }
   .head-actions { justify-content: flex-start; }

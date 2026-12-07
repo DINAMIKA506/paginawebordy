@@ -18,6 +18,14 @@ const ORDY_ASSETS = {
 };
 const ORDY_THEME = { primary: "#4e4bf7", secondary: "#b1b1fc", surface: "#f6f7fc", ink: "#172052" };
 const CIRCULOS_THEME = { primary: "#ff8aca", secondary: "#463755", surface: "#f9f1e9", ink: "#231f20" };
+const AVVO_CONTENT_CLIENTS = [
+  { key: "avvo", name: "Avvo" },
+  { key: "cranium", name: "Cranium" },
+  { key: "mauricio", name: "Mauricio" },
+  { key: "vale", name: "Vale" },
+  { key: "doctor-vision", name: "Doctor Vision" },
+  { key: "welldone", name: "Welldone" },
+];
 
 const spaceTypes = [
   ["clientes", "Clientes y proyectos", "Seguimiento sin perder accesos ni próximos pasos."],
@@ -44,6 +52,7 @@ const ui = {
   taskDate: "all",
   taskView: "list",
   calendarMonth: new Date().toISOString().slice(0, 7),
+  contentClient: "avvo",
 };
 
 function uid(prefix = "id") {
@@ -63,7 +72,7 @@ function nowIso() { return new Date().toISOString(); }
 function initialState(displayName = "Vos", spaceName = "Mi océano") {
   const createdAt = nowIso();
   return {
-    version: 5,
+    version: 6,
     templateKey: "general",
     templateLabel: "Personalizada",
     modules: ["library", "tasks", "quick"],
@@ -95,6 +104,7 @@ function initialState(displayName = "Vos", spaceName = "Mi océano") {
     ],
     tasks: [],
     contentItems: [],
+    contentClients: [],
     team: [],
     internalClients: [],
     stockBatches: [],
@@ -113,13 +123,15 @@ function normalizeOceanState(saved) {
   const previousVersion = Number(saved.version || 0);
   const identity = `${saved.templateKey || ""} ${saved.settings?.spaceName || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (identity.includes("circulos333") || identity.includes("circulos 3:33")) saved.templateKey = "circulos333";
-  saved.version = 5;
+  if (identity.includes("avvo")) saved.templateKey = "avvo";
+  saved.version = 6;
   if (!Array.isArray(saved.modules)) saved.modules = ["library", "tasks", "quick"];
   if (!saved.templateKey) saved.templateKey = "general";
   if (!saved.templateLabel) saved.templateLabel = saved.templateKey === "circulos333" ? "Círculos 3:33" : "Personalizada";
   if (!Array.isArray(saved.folders)) saved.folders = [];
   if (!Array.isArray(saved.tasks)) saved.tasks = [];
   if (!Array.isArray(saved.contentItems)) saved.contentItems = [];
+  if (!Array.isArray(saved.contentClients)) saved.contentClients = [];
   if (!Array.isArray(saved.team)) saved.team = [];
   if (!Array.isArray(saved.internalClients)) saved.internalClients = [];
   if (!Array.isArray(saved.stockBatches)) saved.stockBatches = [];
@@ -137,6 +149,19 @@ function normalizeOceanState(saved) {
         folder.color = CIRCULOS_THEME.primary;
       }
     });
+  } else if (saved.templateKey === "avvo") {
+    saved.templateLabel = "Avvo";
+    saved.modules = ["content"];
+    saved.contentClients = AVVO_CONTENT_CLIENTS.map((client) => ({ ...client }));
+    saved.contentItems.forEach((item) => { if (!item.clientKey) item.clientKey = "avvo"; });
+    saved.settings = {
+      ...saved.settings,
+      avatar: ORDY_ASSETS.avatar,
+      spaceName: saved.settings?.spaceName || "Océano Avvo",
+      spacePhrase: "Cronogramas de contenido por cliente",
+      welcome: "Cada cliente tiene su propio calendario para que títulos, copies y enlaces de Canva estén siempre a mano.",
+      ...ORDY_THEME,
+    };
   } else {
     saved.settings.avatar = ORDY_ASSETS.avatar;
     saved.settings.surface ||= ORDY_THEME.surface;
@@ -222,6 +247,9 @@ function findSubfolder(folderId, subfolderId) { return findFolder(folderId)?.sub
 function findTask(id) { return state.tasks.find((task) => task.id === id); }
 function findContentItem(id) { return state.contentItems.find((item) => item.id === id); }
 function isCirculosOcean() { return state.templateKey === "circulos333"; }
+function isAvvoOcean() { return state.templateKey === "avvo"; }
+function avvoContentClients() { return Array.isArray(state.contentClients) && state.contentClients.length ? state.contentClients : AVVO_CONTENT_CLIENTS; }
+function currentContentClient() { return avvoContentClients().find((client) => client.key === ui.contentClient) || avvoContentClients()[0]; }
 function memberNames() { return state.team.map((member) => member.name).filter(Boolean); }
 
 function personOptions(selected = "") {
@@ -354,7 +382,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Configurar")}`;
+  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${isAvvoOcean() ? "" : navButton("settings", "Configurar")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
@@ -378,10 +406,10 @@ function moduleEnabled(moduleKey) {
 function renderWorkspace() {
   const s = state.settings;
   app.innerHTML = `
-    <main class="workspace ${isCirculosOcean() ? "brand-circulos" : "brand-ordy"}">
+    <main class="workspace ${isCirculosOcean() ? "brand-circulos" : isAvvoOcean() ? "brand-avvo" : "brand-ordy"}">
       <aside class="sidebar">
         <div class="brand sidebar-brand"><img class="sidebar-logo" src="${ORDY_ASSETS.logo}" alt="Ordy — orden y plan" /></div>
-        ${isCirculosOcean() ? `<div class="client-brand"><span>Espacio de</span><strong>Círculos 3:33</strong></div>` : ""}
+        ${isCirculosOcean() ? `<div class="client-brand"><span>Espacio de</span><strong>Círculos 3:33</strong></div>` : isAvvoOcean() ? `<div class="client-brand"><span>Espacio de</span><strong>Avvo</strong></div>` : ""}
         <nav class="side-nav workspace-nav" aria-label="Navegación del espacio">
           ${workspaceNavButtons()}
         </nav>
@@ -394,7 +422,7 @@ function renderWorkspace() {
             <details class="mobile-nav-menu"><summary>Secciones</summary><nav class="mobile-nav-list" aria-label="Secciones del espacio">${workspaceNavButtons()}</nav></details>
           </div>
           <div class="space-title"><span class="avatar"><img src="${esc(s.avatar || ORDY_ASSETS.avatar)}" alt="Ordy" /></span><div><h1>${esc(s.spaceName)}</h1><p>${esc(s.spacePhrase)}</p></div></div>
-          <div class="top-controls"><span class="save-state">● Guardado en Ordy</span><button class="btn btn-quiet btn-small" data-action="quick-add">＋ Agregar</button></div>
+          <div class="top-controls"><span class="save-state">● Guardado en Ordy</span><button class="btn btn-quiet btn-small" data-action="quick-add">${isAvvoOcean() ? "＋ Publicación" : "＋ Agregar"}</button></div>
         </header>
         <div class="content">${renderView()}</div>
       </section>
@@ -413,6 +441,7 @@ function renderView() {
 
 function renderHome() {
   if (isCirculosOcean()) return renderCirculosHome();
+  if (isAvvoOcean()) return renderAvvoHome();
   const links = allLinks();
   const openTasks = state.tasks.filter((task) => !isDone(task));
   const overdue = openTasks.filter(isOverdue);
@@ -458,6 +487,26 @@ function renderCirculosHome() {
       <article class="panel"><header class="panel-head"><h3>Próximo en el calendario</h3><button class="text-link" data-action="set-view" data-view="calendar">Ver calendario →</button></header>${upcomingContent.length ? `<div class="content-agenda">${upcomingContent.map((item) => `<button data-action="edit-content-item" data-id="${item.id}"><span class="content-type type-${item.type}">${contentTypeLabel(item.type)}</span><div><b>${esc(item.title)}</b><small>${formatDate(item.date, true)} · ${esc(item.responsible || "Sin asignar")}</small></div><i>›</i></button>`).join("")}</div>` : emptyState(ORDY_ASSETS.notes, "El calendario está vacío", "Creá la primera publicación o newsletter.", `<button class="btn btn-primary btn-small" data-action="open-social-form">Crear contenido</button>`)}</article>
       <article class="panel"><header class="panel-head"><h3>Tareas por integrante</h3><button class="text-link" data-action="show-tasks-by-person">Ver tareas →</button></header><div class="people-workload">${state.team.map((member) => { const count = openTasks.filter((task) => task.assignee === member.name).length; return `<button data-action="filter-person-tasks" data-person="${esc(member.name)}"><span>${esc(member.name.slice(0, 1).toUpperCase())}</span><div><b>${esc(member.name)}</b><small>${count} ${count === 1 ? "tarea abierta" : "tareas abiertas"}</small></div><strong>${count}</strong></button>`; }).join("")}</div></article>
     </section>`;
+}
+
+function renderAvvoHome() {
+  const clients = avvoContentClients();
+  const upcoming = [...state.contentItems]
+    .filter((item) => item.date >= todayIso())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 6);
+  return `
+    <section class="avvo-hero">
+      <div><span class="entry-kicker">CRONOGRAMA DE CONTENIDO</span><h2>Océano Avvo</h2><p>${esc(state.settings.welcome)}</p></div>
+      <button class="btn btn-primary" data-action="open-social-form">＋ Nueva publicación</button>
+    </section>
+    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver y completar únicamente el calendario de esa marca.</p></div></header>
+    <section class="avvo-client-grid">${clients.map((client) => {
+      const items = state.contentItems.filter((item) => (item.clientKey || "avvo") === client.key);
+      const next = [...items].filter((item) => item.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date))[0];
+      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length} ${items.length === 1 ? "publicación" : "publicaciones"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
+    }).join("")}</section>
+    <section class="panel avvo-upcoming"><header class="panel-head"><h3>Próximas publicaciones</h3><button class="text-link" data-action="set-view" data-view="calendar">Ver calendario →</button></header>${upcoming.length ? `<div class="content-agenda">${upcoming.map((item) => { const client = clients.find((entry) => entry.key === (item.clientKey || "avvo")); return `<button data-action="edit-content-item" data-id="${item.id}"><span class="content-type type-social">${esc(client?.name || "Avvo")}</span><div><b>${esc(item.title)}</b><small>${formatDate(item.date, true)}</small></div><i>›</i></button>`; }).join("")}</div>` : emptyState(ORDY_ASSETS.notes, "El calendario está vacío", "Abrí una carpeta y creá la primera publicación.")}</section>`;
 }
 
 function statCard(icon, label, value, copy) {
@@ -552,14 +601,16 @@ function renderCalendar() {
   const days = new Date(year, monthIndex + 1, 0).getDate();
   const leading = (first.getDay() + 6) % 7;
   const title = new Intl.DateTimeFormat("es-CR", { month: "long", year: "numeric" }).format(first);
+  const avvoClient = isAvvoOcean() ? currentContentClient() : null;
   const cells = Array.from({ length: leading }, () => `<div class="calendar-day calendar-blank" aria-hidden="true"></div>`);
   for (let day = 1; day <= days; day += 1) {
     const date = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    const items = state.contentItems.filter((item) => item.date === date);
-    cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type}" data-action="edit-content-item" data-id="${item.id}"><b>${contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span><small>${esc(item.responsible || "Sin asignar")}</small></button>`).join("")}</div></article>`);
+    const items = state.contentItems.filter((item) => item.date === date && (!avvoClient || (item.clientKey || "avvo") === avvoClient.key));
+    cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type}" data-action="edit-content-item" data-id="${item.id}"><b>${isAvvoOcean() ? "Publicación" : contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span>${isAvvoOcean() ? "" : `<small>${esc(item.responsible || "Sin asignar")}</small>`}</button>`).join("")}</div></article>`);
   }
   return `
-    <header class="view-head"><div><h2>Calendario editorial</h2><p>Newsletters y publicaciones con materiales y responsables claros.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-social-form">＋ Publicación</button><button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button></div></header>
+    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Título, copy y link de Canva de cada publicación." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions"><button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">＋ Publicación</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
+    ${avvoClient ? `<nav class="avvo-client-tabs" aria-label="Calendarios por cliente">${avvoContentClients().map((client) => `<button class="${client.key === avvoClient.key ? "active" : ""}" data-action="select-content-client" data-client="${esc(client.key)}">${esc(client.name)}</button>`).join("")}</nav>` : ""}
     <div class="calendar-toolbar"><button class="btn btn-icon" data-action="calendar-prev" aria-label="Mes anterior">←</button><h3>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h3><button class="btn btn-icon" data-action="calendar-next" aria-label="Mes siguiente">→</button><button class="text-link" data-action="calendar-today">Ir a hoy</button></div>
     <section class="calendar-shell"><div class="calendar-weekdays">${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => `<span>${day}</span>`).join("")}</div><div class="calendar-grid">${cells.join("")}</div></section>`;
 }
@@ -662,7 +713,9 @@ function openLinkForm(folderId = "", subfolderId = "", link = null) {
 }
 
 function openSocialForm(item = null, presetDate = "") {
-  openModal(`${modalHeader(item ? "Editar publicación" : "Nueva publicación", "Planificá el contenido y asignalo. La tarea aparecerá automáticamente para la persona responsable.")}<form class="modal-body" data-form="social-content" data-id="${item?.id || ""}"><div class="form-grid"><div class="field-group full"><label for="social-title">Título de la publicación</label><input class="field" id="social-title" name="title" required value="${esc(item?.title || "")}" placeholder="Ej. Lanzamiento del episodio" /></div><div class="field-group"><label for="social-date">Fecha de publicación</label><input class="field" id="social-date" name="date" type="date" required value="${esc(item?.date || presetDate || todayIso())}" /></div><div class="field-group"><label for="social-channel">Red social</label><select class="field" id="social-channel" name="channel">${SOCIAL_CHANNELS.map((channel) => `<option ${item?.channel === channel ? "selected" : ""}>${channel}</option>`).join("")}</select></div><div class="field-group full"><label for="social-copy">Copy</label><textarea class="field content-copy" id="social-copy" name="copy" required placeholder="Texto que acompañará la publicación">${esc(item?.copy || "")}</textarea></div><div class="field-group full"><label for="social-asset">Asset</label><input class="field" id="social-asset" name="assetUrl" type="url" value="${esc(item?.assetUrl || "")}" placeholder="Link de Canva o de la publicación ya posteada" /><p class="form-hint">Podés completarlo ahora o agregarlo cuando el diseño esté listo.</p></div><div class="field-group"><label for="social-responsible">Responsable</label><select class="field" id="social-responsible" name="responsible" required>${personOptions(item?.responsible || "")}</select></div></div><div class="modal-foot">${item ? `<button class="btn btn-danger" type="button" data-action="delete-content-item" data-id="${item.id}">Eliminar</button>` : ""}<button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar publicación</button></div></form>`);
+  const avvo = isAvvoOcean();
+  const selectedClient = item?.clientKey || ui.contentClient || "avvo";
+  openModal(`${modalHeader(item ? "Editar publicación" : "Nueva publicación", avvo ? "Guardá el título, el copy y el enlace de Canva dentro del calendario del cliente." : "Planificá el contenido y asignalo. La tarea aparecerá automáticamente para la persona responsable.")}<form class="modal-body" data-form="social-content" data-id="${item?.id || ""}"><div class="form-grid">${avvo ? `<div class="field-group full"><label for="social-client">Carpeta del cliente</label><select class="field" id="social-client" name="clientKey" required>${avvoContentClients().map((client) => `<option value="${esc(client.key)}" ${selectedClient === client.key ? "selected" : ""}>${esc(client.name)}</option>`).join("")}</select></div>` : ""}<div class="field-group full"><label for="social-title">Título de la publicación</label><input class="field" id="social-title" name="title" required value="${esc(item?.title || "")}" placeholder="Ej. Lanzamiento del episodio" /></div><div class="field-group"><label for="social-date">Fecha de publicación</label><input class="field" id="social-date" name="date" type="date" required value="${esc(item?.date || presetDate || todayIso())}" /></div>${avvo ? "" : `<div class="field-group"><label for="social-channel">Red social</label><select class="field" id="social-channel" name="channel">${SOCIAL_CHANNELS.map((channel) => `<option ${item?.channel === channel ? "selected" : ""}>${channel}</option>`).join("")}</select></div>`}<div class="field-group full"><label for="social-copy">Copy</label><textarea class="field content-copy" id="social-copy" name="copy" required placeholder="Texto que acompañará la publicación">${esc(item?.copy || "")}</textarea></div><div class="field-group full"><label for="social-asset">${avvo ? "Link de Canva" : "Asset"}</label><input class="field" id="social-asset" name="assetUrl" type="url" value="${esc(item?.assetUrl || "")}" placeholder="Link de Canva${avvo ? "" : " o de la publicación ya posteada"}" /><p class="form-hint">Podés completarlo ahora o agregarlo cuando el diseño esté listo.</p></div>${avvo ? "" : `<div class="field-group"><label for="social-responsible">Responsable</label><select class="field" id="social-responsible" name="responsible" required>${personOptions(item?.responsible || "")}</select></div>`}</div><div class="modal-foot">${item ? `<button class="btn btn-danger" type="button" data-action="delete-content-item" data-id="${item.id}">Eliminar</button>` : ""}<button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar publicación</button></div></form>`);
 }
 
 function newsletterBlockMarkup(block = {}, index = 0) {
@@ -688,6 +741,7 @@ function removeNewsletterBlock(button) {
 }
 
 function openCalendarAdd(date = "") {
+  if (isAvvoOcean()) { openSocialForm(null, date); return; }
   openModal(`${modalHeader("Agregar al calendario", "Elegí qué tipo de contenido querés planificar.")}<div class="modal-body login-options"><button class="btn btn-primary" data-action="open-social-form" data-date="${esc(date)}">◎ Publicación en redes</button><button class="btn btn-quiet" data-action="open-newsletter-form" data-date="${esc(date)}">✉ Newsletter</button></div>`, true);
 }
 
@@ -700,6 +754,7 @@ function openTaskForm(task = null) {
 }
 
 function openQuickAdd() {
+  if (isAvvoOcean()) { openSocialForm(); return; }
   openModal(`${modalHeader("¿Qué querés agregar?", "Elegí la pieza que te ayude a sacar algo de la cabeza.")}<div class="modal-body login-options"><button class="btn btn-primary" data-action="open-task-form">✓ Nueva tarea</button><button class="btn btn-quiet" data-action="open-link-form">↗ Guardar link</button><button class="btn btn-quiet" data-action="open-folder-form">▣ Nueva carpeta</button></div>`, true);
 }
 
@@ -733,6 +788,7 @@ app.addEventListener("click", (event) => {
   if (action === "copy-secret") navigator.clipboard.writeText(trigger.dataset.value).then(() => toast("Copiado de forma segura"));
   if (action === "logout") logout();
   if (action === "set-view") setWorkspaceView(trigger.dataset.view);
+  if (action === "open-content-client" || action === "select-content-client") { ui.contentClient = trigger.dataset.client || "avvo"; setWorkspaceView("calendar"); }
   if (action === "workspace-back") goBackInWorkspace();
   if (action === "quick-add") openQuickAdd();
   if (action === "open-folder-form") { closeModal(); openFolderForm(); }
@@ -907,6 +963,7 @@ function moveLink(folderId, subfolderId, id, direction) {
 }
 
 function syncContentTask(item) {
+  if (isAvvoOcean()) return;
   const existing = state.tasks.find((task) => task.calendarItemId === item.id);
   const isNewsletter = item.type === "newsletter";
   const relatedUrl = isNewsletter ? item.blocks.find((block) => block.materialsUrl)?.materialsUrl || "" : item.assetUrl || "";
@@ -938,15 +995,17 @@ function saveSocialContent(form, data) {
     type: "social",
     title: data.title.trim(),
     date: data.date,
-    channel: data.channel,
+    channel: data.channel || "",
     copy: data.copy.trim(),
     assetUrl,
-    responsible: data.responsible,
+    responsible: data.responsible || "",
+    clientKey: isAvvoOcean() ? data.clientKey || ui.contentClient || "avvo" : existing?.clientKey || "",
     createdAt: existing?.createdAt || nowIso(),
     updatedAt: nowIso()
   };
   if (existing) Object.assign(existing, item); else state.contentItems.push(item);
   syncContentTask(item);
+  if (isAvvoOcean()) ui.contentClient = item.clientKey;
   persist(existing ? "Publicación actualizada" : "Publicación planificada");
   closeModal(); ui.view = "calendar"; ui.calendarMonth = data.date.slice(0, 7); render();
 }
@@ -983,7 +1042,7 @@ function saveNewsletterContent(form, data) {
 
 function deleteContentItem(id) {
   const item = findContentItem(id);
-  if (!item || !confirm(`¿Eliminar “${item.title}” del calendario y de las tareas?`)) return;
+  if (!item || !confirm(isAvvoOcean() ? `¿Eliminar “${item.title}” del calendario?` : `¿Eliminar “${item.title}” del calendario y de las tareas?`)) return;
   state.contentItems = state.contentItems.filter((content) => content.id !== id);
   state.tasks = state.tasks.filter((task) => task.calendarItemId !== id);
   persist("Contenido eliminado"); closeModal(); render();

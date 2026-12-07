@@ -52,21 +52,22 @@ test("cada acceso recibe un océano propio y limpio", () => {
   const { buildOceanTemplate } = require("../lib/templates");
   const avvo = buildOceanTemplate({ displayName: "Cliente", spaceName: "Océano Avvo", templateKey: "avvo" });
   assert.equal(avvo.settings.spaceName, "Océano Avvo");
-  assert.ok(avvo.modules.includes("clients"));
+  assert.deepEqual(avvo.modules, ["content"]);
+  assert.deepEqual(avvo.contentClients.map((client) => client.name), ["Avvo", "Cranium", "Mauricio", "Vale", "Doctor Vision", "Welldone"]);
+  assert.deepEqual(avvo.folders, []);
   assert.deepEqual(avvo.tasks, []);
   assert.doesNotMatch(JSON.stringify(avvo), /Majo|ONUDI|LESCO/);
   const second = buildOceanTemplate({ displayName: "Otra persona", templateKey: "general" });
   assert.notStrictEqual(avvo.folders, second.folders);
 });
 
-test("los clientes iniciales no aparecen como plantillas de acceso", () => {
+test("el panel de cuentas queda en modo consulta y recuperación", () => {
   const admin = read("admin.js");
-  assert.match(admin, /data-form="create-contact"/);
-  assert.match(admin, /name="templateKey" value="general"/);
-  assert.match(admin, /Base Ordy incluida/);
-  assert.match(admin, /data-form="platform-user"/);
-  assert.match(admin, /Personalizar/);
-  assert.doesNotMatch(admin, /<option value="(?:circulos333|avvo|impronte|diala)"/);
+  const accessView = admin.slice(admin.indexOf("function renderAdminAccess"), admin.indexOf("function moduleLabel"));
+  assert.match(accessView, /Cuentas y accesos/);
+  assert.match(accessView, /Generar enlace de recuperación/);
+  assert.match(accessView, /creación de océanos está deshabilitada/);
+  assert.doesNotMatch(accessView, /open-create-user|edit-platform|toggle-user-access|Personalizar|Pausar/);
 });
 
 test("la base Ordy conserva datos al sumar o quitar pluses", () => {
@@ -106,6 +107,19 @@ test("la interfaz de Círculos conecta contenidos, responsables y tareas", () =>
   assert.match(app, /data-block-field="materialsUrl"/);
   assert.match(app, /brand-circulos/);
   assert.doesNotMatch(`${app}\n${read("admin.js")}\n${read("lib/templates.js")}`, /🌊|🎉|👋|👥|💸|📁|🔗|⚡|📅|📚|✅|📝|📧|📱|📎|🤖|😊|🚀|💡|🔍|🔒/u);
+});
+
+test("Avvo organiza publicaciones en seis calendarios de cliente", () => {
+  const app = read("app.js");
+  const usersApi = read("lib/admin/users.js");
+  for (const client of ["Avvo", "Cranium", "Mauricio", "Vale", "Doctor Vision", "Welldone"]) assert.match(app, new RegExp(client));
+  assert.match(app, /function renderAvvoHome/);
+  assert.match(app, /data-action="open-content-client"/);
+  assert.match(app, /data-action="select-content-client"/);
+  assert.match(app, /name="clientKey"/);
+  assert.match(app, /Link de Canva/);
+  assert.match(usersApi, /avvocr@gmail\.com/);
+  assert.match(usersApi, /templateKey === "avvo" \? \["content"\]/);
 });
 
 test("el dashboard móvil siempre permite abrir secciones y volver a Inicio", () => {
