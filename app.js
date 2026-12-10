@@ -260,7 +260,7 @@ function personOptions(selected = "") {
 }
 
 const THEME_KEYS = ["primary", "secondary", "surface", "panel", "sidebar", "sidebarInk", "ink"];
-const DERIVED_THEME_VARS = ["--surface-soft", "--field-bg", "--muted", "--ink-panel", "--muted-panel", "--ink-wash", "--muted-wash", "--line", "--line-strong", "--on-primary", "--primary-soft", "--primary-ink"];
+const DERIVED_THEME_VARS = ["--surface-soft", "--field-bg", "--muted", "--ink-panel", "--muted-panel", "--ink-wash", "--muted-wash", "--line", "--line-strong", "--on-primary", "--on-accent", "--primary-soft", "--primary-ink"];
 
 function setThemeVars(node, tokens) {
   Object.entries(tokens).forEach(([name, value]) => node.style.setProperty(name, value));

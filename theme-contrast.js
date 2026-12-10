@@ -114,7 +114,9 @@
     const inkPanel = readableOn([panel, panelSoft], theme.ink);
     const inkWash = readableOn([wash], theme.ink);
     const sidebarInk = readableOn([sidebar, mix(sidebar, primary, 0.18)], theme.sidebarInk, 5.5);
-    const onPrimary = textOnAccent(primary, secondary, inkPanel);
+    // Texto sobre el acento sólido (menú activo, pestañas) y sobre los degradados acento → secundario (botones, avatares).
+    const onPrimary = textOnAccent(primary, primary, inkPanel);
+    const onAccent = textOnAccent(primary, secondary, inkPanel);
     const primarySoft = mix(panel, primary, 0.14);
     const primaryInk = minContrast(primary, [panel, primarySoft]) >= 3 ? primary : inkPanel;
 
@@ -137,6 +139,7 @@
       "--line": mix(panel, inkPanel, 0.12),
       "--line-strong": mix(panel, inkPanel, 0.2),
       "--on-primary": onPrimary,
+      "--on-accent": onAccent,
       "--primary-soft": primarySoft,
       "--primary-ink": primaryInk,
     };
