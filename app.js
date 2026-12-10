@@ -56,7 +56,7 @@ const ui = {
   clientLinksQuery: "",
   creativeFilter: "all",
 };
-const AVVO_CREATIVE_TYPES = [["sabias-que", "Sabías que"], ["recomendaciones", "Recomendaciones"], ["beneficios", "Beneficios"]];
+const AVVO_CREATIVE_TYPES = [["sabias-que", "Sabías que"], ["recomendaciones", "Recomendaciones"], ["beneficios", "Beneficios"], ["especiales", "Fechas especiales"]];
 const CREATIVE_STATUS = { pendiente: "Por diseñar", lista: "Lista para programar", programada: "Programada" };
 function creativeTypeLabel(key) { return AVVO_CREATIVE_TYPES.find(([value]) => value === key)?.[1] || "Sin tipo"; }
 // Una creatividad pasa de "por diseñar" (sin Canva) a "lista" (con Canva, sin fecha) y a "programada" (con fecha).

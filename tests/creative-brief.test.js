@@ -93,3 +93,8 @@ test("sin encabezado de cliente usa el cliente por defecto", () => {
   assert.equal(item.clientKey, "doctor-vision");
   assert.equal(item.category, "beneficios");
 });
+
+test("reconoce el pilar de fechas especiales", () => {
+  const [item] = parseCreativeBrief("Pilar: Fechas especiales\nFeliz Navidad\nFormato: 1 lámina\nPortada\nFelices fiestas.", { clients: CLIENTS, defaultClient: "cranium" });
+  assert.deepEqual([item.category, item.title, item.format], ["especiales", "Feliz Navidad", 1]);
+});
