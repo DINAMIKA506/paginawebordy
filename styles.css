@@ -910,3 +910,19 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .workspace :is(.mobile-back, .mobile-current, .mobile-nav-menu > summary, .mobile-nav-list) { --ink: var(--ink-panel); --muted: var(--muted-panel); color: var(--ink); background: var(--surface); }
 .workspace .mobile-current { color: var(--muted); }
 .workspace .mobile-nav-menu[open] > summary { color: var(--on-primary); background: var(--primary); }
+
+/* Biblioteca por cliente (Avvo) */
+.client-link-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.client-link-category { padding: 4px 8px; border-radius: 999px; color: var(--muted); background: var(--surface-soft); font-size: 10px; font-weight: 800; }
+.client-link-card { display: flex; flex-direction: column; }
+.client-link-card.is-important { border-color: color-mix(in srgb, var(--primary-ink) 35%, var(--line)); }
+.client-link-top { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+.client-link-top .quick-icon { margin-bottom: 0 !important; }
+.client-link-top .inline-actions { margin-left: auto; }
+.client-link-card h3 { overflow-wrap: anywhere; }
+.client-link-card p { min-height: 0; }
+.client-link-card a { margin-top: auto; overflow-wrap: anywhere; }
+.workspace .quick-card a { color: var(--primary-ink); }
+.avvo-client-tabs button small { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); font-size: 9px; }
+.check-line { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.check-line input { width: 18px; height: 18px; accent-color: var(--primary); }

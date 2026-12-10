@@ -161,3 +161,10 @@ test("cada cliente puede personalizar toda la paleta sin perder datos", () => {
   assert.match(css, /background: var\(--surface\)/);
   assert.match(css, /background: var\(--sidebar\)/);
 });
+
+test("los accesos directos por cliente de Avvo se conservan al cargar el océano", () => {
+  const { specializeKnownOcean } = require("../lib/templates.js");
+  const link = { id: "clientlink-1", clientKey: "cranium", title: "Drive de Cranium", url: "https://drive.google.com/x", category: "Drive", note: "", important: true };
+  const ocean = specializeKnownOcean({ templateKey: "avvo", settings: { spaceName: "Océano Avvo" }, contentItems: [], clientLinks: [link] }, { display_name: "Avvo" });
+  assert.deepEqual(ocean.clientLinks, [link]);
+});
