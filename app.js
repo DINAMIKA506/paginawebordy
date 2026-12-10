@@ -259,17 +259,60 @@ function personOptions(selected = "") {
   return `<option value="">Sin asignar</option>${names.map((name) => `<option value="${esc(name)}" ${selected === name ? "selected" : ""}>${esc(name)}</option>`).join("")}`;
 }
 
-function applyTheme() {
-  const theme = sessionActive ? { ...ORDY_THEME, ...state.settings } : ORDY_THEME;
-  document.documentElement.style.setProperty("--primary", theme.primary);
-  document.documentElement.style.setProperty("--secondary", theme.secondary);
-  document.documentElement.style.setProperty("--wash", theme.surface);
-  document.documentElement.style.setProperty("--surface", theme.panel);
-  document.documentElement.style.setProperty("--sidebar", theme.sidebar);
-  document.documentElement.style.setProperty("--sidebar-ink", theme.sidebarInk);
-  document.documentElement.style.setProperty("--ink", theme.ink);
-  document.documentElement.style.setProperty("--ink-2", theme.ink);
+const THEME_KEYS = ["primary", "secondary", "surface", "panel", "sidebar", "sidebarInk", "ink"];
+const DERIVED_THEME_VARS = ["--surface-soft", "--field-bg", "--muted", "--ink-panel", "--muted-panel", "--ink-wash", "--muted-wash", "--line", "--line-strong", "--on-primary", "--on-accent", "--primary-soft", "--primary-ink"];
+
+function setThemeVars(node, tokens) {
+  Object.entries(tokens).forEach(([name, value]) => node.style.setProperty(name, value));
+}
+
+// Vista previa de la página de Apariencia: usa los mismos cálculos que el océano real.
+function applyThemePreview(theme) {
+  const preview = document.querySelector(".theme-preview");
+  if (!preview || !window.OrdyContrast) return;
+  const t = window.OrdyContrast.themeTokens(theme);
+  const cardInk = window.OrdyContrast.readableOn([theme.sidebar, window.OrdyContrast.mix(theme.sidebar, theme.primary, 0.3)], t["--sidebar-ink"]);
+  setThemeVars(preview, {
+    "--preview-bg": theme.surface,
+    "--preview-panel": theme.panel,
+    "--preview-sidebar": theme.sidebar,
+    "--preview-sidebar-ink": t["--sidebar-ink"],
+    "--preview-ink": t["--ink-panel"],
+    "--preview-primary": theme.primary,
+    "--preview-on-primary": t["--on-primary"],
+    "--preview-card-ink": cardInk,
+  });
+}
+
+function applyTheme(override) {
+  const rootStyle = document.documentElement.style;
+  const custom = Boolean(override) || sessionActive;
+  const theme = override || (sessionActive ? { ...ORDY_THEME, ...state.settings } : ORDY_THEME);
+  if (custom && window.OrdyContrast) {
+    // Los textos se eligen solos: si un fondo es oscuro, el texto encima se vuelve claro (y al revés).
+    setThemeVars(document.documentElement, window.OrdyContrast.themeTokens(theme));
+  } else {
+    DERIVED_THEME_VARS.forEach((name) => rootStyle.removeProperty(name));
+    rootStyle.setProperty("--primary", theme.primary);
+    rootStyle.setProperty("--secondary", theme.secondary);
+    rootStyle.setProperty("--wash", theme.surface);
+    rootStyle.setProperty("--surface", theme.panel);
+    rootStyle.setProperty("--sidebar", theme.sidebar);
+    rootStyle.setProperty("--sidebar-ink", theme.sidebarInk);
+    rootStyle.setProperty("--ink", theme.ink);
+    rootStyle.setProperty("--ink-2", theme.ink);
+  }
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.primary);
+  if (custom) applyThemePreview(theme);
+}
+
+function themeFromForm(form) {
+  const base = { ...ORDY_THEME, ...state.settings };
+  return THEME_KEYS.reduce((theme, key) => {
+    const input = form?.elements?.[key];
+    theme[key] = input?.value || base[key];
+    return theme;
+  }, {});
 }
 
 function toast(message) {
@@ -302,7 +345,7 @@ function render() {
   applyTheme();
   if (location.pathname.startsWith("/admin")) renderAdmin();
   else if (location.pathname.startsWith("/reset")) renderResetPassword();
-  else if (sessionActive) renderWorkspace();
+  else if (sessionActive) { renderWorkspace(); applyThemePreview({ ...ORDY_THEME, ...state.settings }); }
   else renderLanding();
 }
 
@@ -684,12 +727,12 @@ function renderSettings() {
     ["surface", "Fondo general", "El color detrás de calendarios y tarjetas."],
     ["panel", "Tarjetas y paneles", "El color de las superficies donde vive la información."],
     ["sidebar", "Barra lateral", "El panel de navegación de la izquierda; en celular aparece abajo."],
-    ["sidebarInk", "Texto de navegación", "Íconos y palabras dentro de la barra lateral."],
-    ["ink", "Textos principales", "Títulos y contenido de todo el océano."],
+    ["sidebarInk", "Texto de navegación", "Tono preferido para la barra lateral. Si no se lee sobre su fondo, se aclara u oscurece solo."],
+    ["ink", "Textos principales", "Tono preferido para títulos y contenido. Si no se lee sobre el fondo, se aclara u oscurece solo."],
     ["primary", "Botones y acentos", "Acciones principales, selección y elementos destacados."],
     ["secondary", "Detalles secundarios", "Degradados, apoyos visuales y elementos suaves."],
   ].map(([name, label, help]) => themeColorField(name, label, help, s[name])).join("");
-  return `<header class="view-head"><div><h2>Apariencia de tu océano</h2><p>Elegí una combinación que se sienta propia. Los cambios solo afectan este espacio.</p></div></header><section class="settings-grid"><article class="preview-card theme-preview" style="--preview-bg:${esc(s.surface)};--preview-panel:${esc(s.panel)};--preview-sidebar:${esc(s.sidebar)};--preview-sidebar-ink:${esc(s.sidebarInk)};--preview-ink:${esc(s.ink)};--preview-primary:${esc(s.primary)}"><div class="preview-avatar"><img src="${ORDY_ASSETS.avatar}" alt="Ordy" /></div><h3>${esc(s.spaceName)}</h3><b>${esc(s.spacePhrase)}</b><p>${esc(s.welcome)}</p><div class="theme-miniature" aria-label="Vista previa de la combinación"><span><i></i><i></i><i></i></span><section><b></b><p></p><button type="button" tabindex="-1">Acción</button></section></div></article><form class="panel" data-form="settings"><div class="form-grid"><div class="field-group"><label for="userName">Nombre del usuario</label><input class="field" id="userName" name="userName" required value="${esc(s.userName)}" /></div><div class="field-group"><label>Acompañante del espacio</label><div class="ordy-fixed"><img src="${ORDY_ASSETS.avatar}" alt="" /><span>Ordy oficial</span></div></div><div class="field-group"><label for="spaceName">Nombre del espacio</label><input class="field" id="spaceName" name="spaceName" required value="${esc(s.spaceName)}" /></div><div class="field-group"><label for="spacePhrase">Frase del espacio</label><input class="field" id="spacePhrase" name="spacePhrase" required value="${esc(s.spacePhrase)}" /></div><div class="field-group full"><label for="welcome">Mensaje de bienvenida</label><textarea class="field" id="welcome" name="welcome" required>${esc(s.welcome)}</textarea></div><fieldset class="field-group full appearance-fieldset"><legend>Colores del espacio</legend><p>Podés cambiar cada parte por separado y volver a la paleta original cuando querás.</p><div class="theme-color-grid">${colorFields}</div></fieldset></div><div class="settings-actions"><button class="btn btn-quiet" type="button" data-action="reset-theme">Restaurar colores originales</button><button class="btn btn-primary" type="submit">Guardar apariencia</button></div></form></section>`;
+  return `<header class="view-head"><div><h2>Apariencia de tu océano</h2><p>Elegí una combinación que se sienta propia. Los cambios solo afectan este espacio.</p></div></header><section class="settings-grid"><article class="preview-card theme-preview"><div class="preview-avatar"><img src="${ORDY_ASSETS.avatar}" alt="Ordy" /></div><h3>${esc(s.spaceName)}</h3><b>${esc(s.spacePhrase)}</b><p>${esc(s.welcome)}</p><div class="theme-miniature" aria-label="Vista previa de la combinación"><span><i></i><i></i><i></i></span><section><b></b><p></p><button type="button" tabindex="-1">Acción</button></section></div></article><form class="panel" data-form="settings"><div class="form-grid"><div class="field-group"><label for="userName">Nombre del usuario</label><input class="field" id="userName" name="userName" required value="${esc(s.userName)}" /></div><div class="field-group"><label>Acompañante del espacio</label><div class="ordy-fixed"><img src="${ORDY_ASSETS.avatar}" alt="" /><span>Ordy oficial</span></div></div><div class="field-group"><label for="spaceName">Nombre del espacio</label><input class="field" id="spaceName" name="spaceName" required value="${esc(s.spaceName)}" /></div><div class="field-group"><label for="spacePhrase">Frase del espacio</label><input class="field" id="spacePhrase" name="spacePhrase" required value="${esc(s.spacePhrase)}" /></div><div class="field-group full"><label for="welcome">Mensaje de bienvenida</label><textarea class="field" id="welcome" name="welcome" required>${esc(s.welcome)}</textarea></div><fieldset class="field-group full appearance-fieldset"><legend>Colores del espacio</legend><p>Podés cambiar cada parte por separado y volver a la paleta original cuando querás. Los textos se ajustan solos: sobre fondos oscuros se ven claros y sobre fondos claros, oscuros.</p><div class="theme-color-grid">${colorFields}</div></fieldset></div><div class="settings-actions"><button class="btn btn-quiet" type="button" data-action="reset-theme">Restaurar colores originales</button><button class="btn btn-primary" type="submit">Guardar apariencia</button></div></form></section>`;
 }
 
 function openHumanChat() {
@@ -878,15 +921,10 @@ document.addEventListener("input", (event) => {
   if (action === "task-search") { ui.taskQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="task-search"]'); input?.focus(); input?.setSelectionRange(ui.taskQuery.length, ui.taskQuery.length); }); }
   if (action === "global-search" && event.target.value.trim()) { const value = event.target.value.trim(); ui.libraryQuery = value; ui.taskQuery = value; }
   if (action === "theme-color") {
-    const cssVars = { primary: "--primary", secondary: "--secondary", surface: "--wash", panel: "--surface", sidebar: "--sidebar", sidebarInk: "--sidebar-ink", ink: "--ink" };
-    const previewVars = { primary: "--preview-primary", surface: "--preview-bg", panel: "--preview-panel", sidebar: "--preview-sidebar", sidebarInk: "--preview-sidebar-ink", ink: "--preview-ink" };
     const name = event.target.name;
-    if (cssVars[name]) document.documentElement.style.setProperty(cssVars[name], event.target.value);
-    if (name === "ink") document.documentElement.style.setProperty("--ink-2", event.target.value);
     const output = document.querySelector(`[data-theme-value="${name}"]`);
     if (output) output.textContent = event.target.value;
-    const preview = document.querySelector(".theme-preview");
-    if (preview && previewVars[name]) preview.style.setProperty(previewVars[name], event.target.value);
+    applyTheme(themeFromForm(event.target.form));
   }
 });
 
