@@ -9,7 +9,7 @@
  *  - la marca "YA ESTÁ HECHO"
  */
 (function (root) {
-  const CATEGORY_WORDS = [["sabias-que", /sab[ií]as/i], ["recomendaciones", /recomend/i], ["beneficios", /benefic/i]];
+  const CATEGORY_WORDS = [["sabias-que", /sab[ií]as/i], ["recomendaciones", /recomend/i], ["beneficios", /benefic/i], ["especiales", /especial|festiv|navidad|feriad/i]];
 
   function normalize(value) {
     return String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");

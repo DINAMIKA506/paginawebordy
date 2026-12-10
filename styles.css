@@ -942,6 +942,7 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .cat-sabias-que { --cat: #3b82c4; }
 .cat-recomendaciones { --cat: #c77d14; }
 .cat-beneficios { --cat: #2f8a5b; }
+.cat-especiales { --cat: #b4234a; }
 .creative-column > header { display: flex; align-items: center; gap: 8px; margin: 2px 2px 12px; }
 .creative-column > header h3 { margin: 0; font-size: 14px; }
 .creative-column > header span { padding: 2px 8px; border-radius: 999px; color: var(--muted); background: var(--surface); font-size: 10px; font-weight: 800; }
@@ -975,6 +976,7 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .calendar-item.cat-sabias-que { color: #24598c; background: #eaf3fc; }
 .calendar-item.cat-recomendaciones { color: #8a5409; background: #fdf3e2; }
 .calendar-item.cat-beneficios { color: #1f6b46; background: #e7f5ed; }
+.calendar-item.cat-especiales { color: #9a1d3f; background: #fdebf0; }
 .calendar-item[class*="cat-"] span { color: #1c2230; }
 @media (max-width: 760px) { .avvo-creative-stats { grid-template-columns: 1fr; } .creative-board { grid-template-columns: 1fr; } }
 .creative-hint { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 14px 16px; border: 1px dashed var(--line-strong); border-radius: 18px; color: var(--ink); background: var(--surface); }
