@@ -168,3 +168,10 @@ test("los accesos directos por cliente de Avvo se conservan al cargar el océano
   const ocean = specializeKnownOcean({ templateKey: "avvo", settings: { spaceName: "Océano Avvo" }, contentItems: [], clientLinks: [link] }, { display_name: "Avvo" });
   assert.deepEqual(ocean.clientLinks, [link]);
 });
+
+test("las creatividades de Avvo sin fecha y con tipo se conservan al cargar el océano", () => {
+  const { specializeKnownOcean } = require("../lib/templates.js");
+  const creative = { id: "content-1", type: "social", clientKey: "vale", title: "Sabías que el agua…", date: "", category: "sabias-que", copy: "", assetUrl: "" };
+  const ocean = specializeKnownOcean({ templateKey: "avvo", settings: { spaceName: "Océano Avvo" }, contentItems: [creative] }, { display_name: "Avvo" });
+  assert.deepEqual(ocean.contentItems, [creative]);
+});
