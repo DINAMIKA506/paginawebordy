@@ -53,7 +53,9 @@ const ui = {
   taskView: "list",
   calendarMonth: new Date().toISOString().slice(0, 7),
   contentClient: "avvo",
+  clientLinksQuery: "",
 };
+const CLIENT_LINK_CATEGORIES = ["Drive", "Canva", "Redes sociales", "Marca", "Documentos", "Otro"];
 
 function uid(prefix = "id") {
   const value = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -135,6 +137,7 @@ function normalizeOceanState(saved) {
   if (!Array.isArray(saved.tasks)) saved.tasks = [];
   if (!Array.isArray(saved.contentItems)) saved.contentItems = [];
   if (!Array.isArray(saved.contentClients)) saved.contentClients = [];
+  if (!Array.isArray(saved.clientLinks)) saved.clientLinks = [];
   if (!Array.isArray(saved.team)) saved.team = [];
   if (!Array.isArray(saved.internalClients)) saved.internalClients = [];
   if (!Array.isArray(saved.stockBatches)) saved.stockBatches = [];
@@ -248,6 +251,8 @@ function findFolder(id) { return state.folders.find((folder) => folder.id === id
 function findSubfolder(folderId, subfolderId) { return findFolder(folderId)?.subfolders.find((subfolder) => subfolder.id === subfolderId); }
 function findTask(id) { return state.tasks.find((task) => task.id === id); }
 function findContentItem(id) { return state.contentItems.find((item) => item.id === id); }
+function findClientLink(id) { return (state.clientLinks || []).find((link) => link.id === id); }
+function clientLinksFor(clientKey) { return (state.clientLinks || []).filter((link) => link.clientKey === clientKey); }
 function isCirculosOcean() { return state.templateKey === "circulos333"; }
 function isAvvoOcean() { return state.templateKey === "avvo"; }
 function avvoContentClients() { return Array.isArray(state.contentClients) && state.contentClients.length ? state.contentClients : AVVO_CONTENT_CLIENTS; }
@@ -430,7 +435,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
+  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
@@ -478,7 +483,7 @@ function renderWorkspace() {
 }
 
 function renderView() {
-  if (ui.view === "library") return renderLibrary();
+  if (ui.view === "library") return isAvvoOcean() ? renderAvvoLibrary() : renderLibrary();
   if (ui.view === "tasks") return renderTasks();
   if (ui.view === "calendar") return renderCalendar();
   if (ui.view === "team") return renderTeam();
@@ -548,11 +553,12 @@ function renderAvvoHome() {
       <div><span class="entry-kicker">CRONOGRAMA DE CONTENIDO</span><h2>Océano Avvo</h2><p>${esc(state.settings.welcome)}</p></div>
       <button class="btn btn-primary" data-action="open-social-form">＋ Nueva publicación</button>
     </section>
-    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver y completar únicamente el calendario de esa marca.</p></div></header>
+    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver el calendario de esa marca. Sus accesos directos están en Biblioteca.</p></div></header>
     <section class="avvo-client-grid">${clients.map((client) => {
       const items = state.contentItems.filter((item) => (item.clientKey || "avvo") === client.key);
       const next = [...items].filter((item) => item.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date))[0];
-      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length} ${items.length === 1 ? "publicación" : "publicaciones"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
+      const shortcuts = clientLinksFor(client.key).length;
+      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length} ${items.length === 1 ? "publicación" : "publicaciones"} · ${shortcuts} ${shortcuts === 1 ? "acceso" : "accesos"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
     }).join("")}</section>
     <section class="panel avvo-upcoming"><header class="panel-head"><h3>Próximas publicaciones</h3><button class="text-link" data-action="set-view" data-view="calendar">Ver calendario →</button></header>${upcoming.length ? `<div class="content-agenda">${upcoming.map((item) => { const client = clients.find((entry) => entry.key === (item.clientKey || "avvo")); return `<button data-action="edit-content-item" data-id="${item.id}"><span class="content-type type-social">${esc(client?.name || "Avvo")}</span><div><b>${esc(item.title)}</b><small>${formatDate(item.date, true)}</small></div><i>›</i></button>`; }).join("")}</div>` : emptyState(ORDY_ASSETS.notes, "El calendario está vacío", "Abrí una carpeta y creá la primera publicación.")}</section>`;
 }
@@ -630,6 +636,66 @@ function renderLinkCard(folder, subfolder, link) {
   return `<article class="link-card"><div class="link-top"><div style="min-width:0"><h5>${esc(link.title)}</h5><div class="url-line">${esc(domain(link.url))}</div></div><span class="importance importance-${slug(link.importance)}">● ${esc(link.importance)}</span></div><p class="link-note">${esc(link.note || "Sin nota")}</p><div class="link-foot"><span class="link-date">Editado ${formatDate(link.updatedAt)}</span><div class="inline-actions">${ui.librarySort === "manual" ? `<button class="btn btn-icon" data-action="move-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" data-direction="up" aria-label="Mover arriba" ${index === 0 ? "disabled" : ""}>↑</button><button class="btn btn-icon" data-action="move-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" data-direction="down" aria-label="Mover abajo" ${index === subfolder.links.length - 1 ? "disabled" : ""}>↓</button>` : ""}<a class="btn btn-icon" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(link.title)}">↗</a><button class="btn btn-icon" data-action="edit-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" aria-label="Editar ${esc(link.title)}">✎</button><button class="btn btn-icon" data-action="delete-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" aria-label="Eliminar ${esc(link.title)}">×</button></div></div></article>`;
 }
 
+function renderAvvoLibrary() {
+  const client = currentContentClient();
+  const query = ui.clientLinksQuery.trim().toLowerCase();
+  const all = clientLinksFor(client.key);
+  const links = all.filter((link) => !query || [link.title, link.note, link.url, link.category].join(" ").toLowerCase().includes(query));
+  const categoryOf = (link) => (CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro");
+  const sorted = [...links].sort((a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important))
+    || CLIENT_LINK_CATEGORIES.indexOf(categoryOf(a)) - CLIENT_LINK_CATEGORIES.indexOf(categoryOf(b))
+    || a.title.localeCompare(b.title, "es"));
+  const addButton = `<button class="btn btn-primary btn-small" data-action="open-client-link-form">＋ Acceso directo</button>`;
+  return `
+    <header class="view-head"><div><h2>Biblioteca de ${esc(client.name)}</h2><p>Los accesos directos importantes de cada cliente: Drive, Canva, redes, manual de marca y más.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-content-client" data-client="${esc(client.key)}">Calendario de ${esc(client.name)}</button>${addButton}</div></header>
+    <nav class="avvo-client-tabs" aria-label="Bibliotecas por cliente">${avvoContentClients().map((item) => { const count = clientLinksFor(item.key).length; return `<button class="${item.key === client.key ? "active" : ""}" data-action="select-library-client" data-client="${esc(item.key)}">${esc(item.name)}${count ? ` <small>${count}</small>` : ""}</button>`; }).join("")}</nav>
+    ${all.length ? `<div class="toolbar"><div class="toolbar-search"><input type="search" value="${esc(ui.clientLinksQuery)}" data-action="client-links-search" placeholder="Buscar en los accesos de ${esc(client.name)}…" aria-label="Buscar accesos directos" /></div></div>` : ""}
+    ${sorted.length ? `<section class="quick-grid client-link-grid">${sorted.map(renderClientLinkCard).join("")}</section>`
+      : all.length ? emptyState("⌕", "No encontramos ese acceso", "Probá con otro nombre, nota o enlace.")
+      : emptyState(ORDY_ASSETS.avatar, `${client.name} todavía no tiene accesos`, "Guardá acá los enlaces que siempre buscás: la carpeta de Drive, el Canva, las redes o el manual de marca.", addButton)}`;
+}
+
+function renderClientLinkCard(link) {
+  return `<article class="quick-card client-link-card ${link.important ? "is-important" : ""}"><div class="client-link-top"><span class="quick-icon">↗</span><div class="client-link-tags"><span class="client-link-category">${esc(CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro")}</span>${link.important ? `<span class="importance importance-alta">★ Importante</span>` : ""}</div><div class="inline-actions"><button class="btn btn-icon" data-action="edit-client-link" data-id="${esc(link.id)}" aria-label="Editar ${esc(link.title)}">✎</button><button class="btn btn-icon" data-action="delete-client-link" data-id="${esc(link.id)}" aria-label="Eliminar ${esc(link.title)}">×</button></div></div><h3>${esc(link.title)}</h3>${link.note ? `<p>${esc(link.note)}</p>` : ""}<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Abrir ${esc(domain(link.url))} →</a></article>`;
+}
+
+function openClientLinkForm(link = null) {
+  const clientKey = link?.clientKey || currentContentClient().key;
+  const clientOptions = avvoContentClients().map((client) => `<option value="${esc(client.key)}" ${client.key === clientKey ? "selected" : ""}>${esc(client.name)}</option>`).join("");
+  const category = link?.category || "Drive";
+  openModal(`${modalHeader(link ? "Editar acceso directo" : "Nuevo acceso directo", "Un enlace importante del cliente, a un clic de distancia.")}<form class="modal-body" data-form="client-link" data-id="${esc(link?.id || "")}"><div class="form-grid"><div class="field-group"><label for="client-link-client">Cliente</label><select class="field" id="client-link-client" name="clientKey" required>${clientOptions}</select></div><div class="field-group"><label for="client-link-category">Tipo</label><select class="field" id="client-link-category" name="category">${CLIENT_LINK_CATEGORIES.map((value) => `<option ${value === category ? "selected" : ""}>${value}</option>`).join("")}</select></div><div class="field-group full"><label for="client-link-title">Nombre</label><input class="field" id="client-link-title" name="title" required maxlength="120" value="${esc(link?.title || "")}" placeholder="Ej. Carpeta de fotos en Drive" /></div><div class="field-group full"><label for="client-link-url">Enlace</label><input class="field" id="client-link-url" name="url" required type="text" inputmode="url" autocomplete="url" value="${esc(link?.url || "")}" placeholder="https://…" /></div><div class="field-group full"><label for="client-link-note">Nota opcional</label><textarea class="field" id="client-link-note" name="note" maxlength="500" placeholder="Ej. Contraseña en el gestor, versión final de abril…">${esc(link?.note || "")}</textarea></div><label class="field-group full check-line"><input type="checkbox" name="important" ${link?.important ? "checked" : ""} /> <span>Marcar como importante (aparece primero)</span></label></div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">${link ? "Guardar cambios" : "Guardar acceso"}</button></div></form>`);
+}
+
+function saveClientLink(form, data) {
+  const url = safeUrl(data.url);
+  if (!url) { toast("Ingresá un enlace válido"); return; }
+  if (!avvoContentClients().some((client) => client.key === data.clientKey)) { toast("Elegí un cliente"); return; }
+  if (!Array.isArray(state.clientLinks)) state.clientLinks = [];
+  const existing = form.dataset.id ? findClientLink(form.dataset.id) : null;
+  const item = {
+    id: existing?.id || uid("clientlink"),
+    clientKey: data.clientKey,
+    title: String(data.title || "").trim().slice(0, 120),
+    url,
+    category: CLIENT_LINK_CATEGORIES.includes(data.category) ? data.category : "Otro",
+    note: String(data.note || "").trim().slice(0, 500),
+    important: data.important === "on",
+    createdAt: existing?.createdAt || nowIso(),
+    updatedAt: nowIso(),
+  };
+  if (!item.title) { toast("Poné un nombre al acceso"); return; }
+  state.clientLinks = existing ? state.clientLinks.map((link) => (link.id === existing.id ? item : link)) : [...state.clientLinks, item];
+  ui.contentClient = item.clientKey;
+  persist(existing ? "Acceso actualizado" : "Acceso guardado"); closeModal(); ui.view = "library"; render();
+}
+
+function deleteClientLink(id) {
+  const link = findClientLink(id);
+  if (!link || !confirm(`¿Eliminar el acceso “${link.title}”?`)) return;
+  state.clientLinks = state.clientLinks.filter((item) => item.id !== id);
+  persist("Acceso eliminado"); render();
+}
+
 function calendarMonthDate() {
   const [year, month] = String(ui.calendarMonth || todayIso().slice(0, 7)).split("-").map(Number);
   return new Date(year, month - 1, 1, 12);
@@ -657,7 +723,7 @@ function renderCalendar() {
     cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type}" data-action="edit-content-item" data-id="${item.id}"><b>${isAvvoOcean() ? "Publicación" : contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span>${isAvvoOcean() ? "" : `<small>${esc(item.responsible || "Sin asignar")}</small>`}</button>`).join("")}</div></article>`);
   }
   return `
-    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Título, copy y link de Canva de cada publicación." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions"><button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">＋ Publicación</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
+    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Título, copy y link de Canva de cada publicación." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions">${avvoClient ? `<button class="btn btn-quiet btn-small" data-action="open-client-library" data-client="${esc(avvoClient.key)}">Accesos de ${esc(avvoClient.name)}</button>` : ""}<button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">＋ Publicación</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
     ${avvoClient ? `<nav class="avvo-client-tabs" aria-label="Calendarios por cliente">${avvoContentClients().map((client) => `<button class="${client.key === avvoClient.key ? "active" : ""}" data-action="select-content-client" data-client="${esc(client.key)}">${esc(client.name)}</button>`).join("")}</nav>` : ""}
     <div class="calendar-toolbar"><button class="btn btn-icon" data-action="calendar-prev" aria-label="Mes anterior">←</button><h3>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h3><button class="btn btn-icon" data-action="calendar-next" aria-label="Mes siguiente">→</button><button class="text-link" data-action="calendar-today">Ir a hoy</button></div>
     <section class="calendar-shell"><div class="calendar-weekdays">${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => `<span>${day}</span>`).join("")}</div><div class="calendar-grid">${cells.join("")}</div></section>`;
@@ -847,6 +913,10 @@ app.addEventListener("click", (event) => {
   if (action === "logout") logout();
   if (action === "set-view") setWorkspaceView(trigger.dataset.view);
   if (action === "open-content-client" || action === "select-content-client") { ui.contentClient = trigger.dataset.client || "avvo"; setWorkspaceView("calendar"); }
+  if (action === "open-client-library" || action === "select-library-client") { ui.contentClient = trigger.dataset.client || "avvo"; ui.clientLinksQuery = ""; if (ui.view === "library") render(); else setWorkspaceView("library"); }
+  if (action === "open-client-link-form") openClientLinkForm();
+  if (action === "edit-client-link") { const link = findClientLink(trigger.dataset.id); if (link) openClientLinkForm(link); }
+  if (action === "delete-client-link") deleteClientLink(trigger.dataset.id);
   if (action === "workspace-back") goBackInWorkspace();
   if (action === "quick-add") openQuickAdd();
   if (action === "open-folder-form") { closeModal(); openFolderForm(); }
@@ -918,6 +988,7 @@ window.addEventListener("popstate", (event) => {
 document.addEventListener("input", (event) => {
   const action = event.target.dataset.action;
   if (action === "library-search") { ui.libraryQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="library-search"]'); input?.focus(); input?.setSelectionRange(ui.libraryQuery.length, ui.libraryQuery.length); }); }
+  if (action === "client-links-search") { ui.clientLinksQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="client-links-search"]'); input?.focus(); input?.setSelectionRange(ui.clientLinksQuery.length, ui.clientLinksQuery.length); }); }
   if (action === "task-search") { ui.taskQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="task-search"]'); input?.focus(); input?.setSelectionRange(ui.taskQuery.length, ui.taskQuery.length); }); }
   if (action === "global-search" && event.target.value.trim()) { const value = event.target.value.trim(); ui.libraryQuery = value; ui.taskQuery = value; }
   if (action === "theme-color") {
@@ -964,6 +1035,7 @@ document.addEventListener("submit", (event) => {
   if (form.dataset.form === "folder") saveFolder(form, data);
   if (form.dataset.form === "subfolder") saveSubfolder(form, data);
   if (form.dataset.form === "link") saveLink(form, data);
+  if (form.dataset.form === "client-link") saveClientLink(form, data);
   if (form.dataset.form === "task") saveTask(form, data);
   if (form.dataset.form === "social-content") saveSocialContent(form, data);
   if (form.dataset.form === "newsletter-content") saveNewsletterContent(form, data);
