@@ -54,7 +54,14 @@ const ui = {
   calendarMonth: new Date().toISOString().slice(0, 7),
   contentClient: "avvo",
   clientLinksQuery: "",
+  creativeFilter: "all",
 };
+const AVVO_CREATIVE_TYPES = [["sabias-que", "Sabías que"], ["recomendaciones", "Recomendaciones"], ["beneficios", "Beneficios"]];
+const CREATIVE_STATUS = { pendiente: "Por diseñar", lista: "Lista para programar", programada: "Programada" };
+function creativeTypeLabel(key) { return AVVO_CREATIVE_TYPES.find(([value]) => value === key)?.[1] || "Sin tipo"; }
+// Una creatividad pasa de "por diseñar" (sin Canva) a "lista" (con Canva, sin fecha) y a "programada" (con fecha).
+function creativeStatus(item) { return item.date ? "programada" : item.assetUrl || item.designed ? "lista" : "pendiente"; }
+function creativeSlides(item) { return window.OrdyBrief ? window.OrdyBrief.slidesFromText(item.copy || "") : { format: 0, cover: "", slides: [] }; }
 const CLIENT_LINK_CATEGORIES = ["Drive", "Canva", "Redes sociales", "Marca", "Documentos", "Otro"];
 
 function uid(prefix = "id") {
@@ -435,7 +442,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${navButton("home", "Inicio")}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
+  return `${navButton("home", "Inicio")}${isAvvoOcean() ? navButton("creatives", "Creatividades") : ""}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
@@ -475,7 +482,7 @@ function renderWorkspace() {
             <details class="mobile-nav-menu"><summary>Secciones</summary><nav class="mobile-nav-list" aria-label="Secciones del espacio">${workspaceNavButtons()}</nav></details>
           </div>
           <div class="space-title"><span class="avatar"><img src="${esc(s.avatar || ORDY_ASSETS.avatar)}" alt="Ordy" /></span><div><h1>${esc(s.spaceName)}</h1><p>${esc(s.spacePhrase)}</p></div></div>
-          <div class="top-controls"><span class="save-state">● Guardado en Ordy</span><button class="btn btn-quiet btn-small" data-action="quick-add">${isAvvoOcean() ? "＋ Publicación" : "＋ Agregar"}</button></div>
+          <div class="top-controls"><span class="save-state">● Guardado en Ordy</span><button class="btn btn-quiet btn-small" data-action="quick-add">${isAvvoOcean() ? "＋ Creatividad" : "＋ Agregar"}</button></div>
         </header>
         <div class="content">${renderView()}</div>
       </section>
@@ -486,6 +493,7 @@ function renderView() {
   if (ui.view === "library") return isAvvoOcean() ? renderAvvoLibrary() : renderLibrary();
   if (ui.view === "tasks") return renderTasks();
   if (ui.view === "calendar") return renderCalendar();
+  if (ui.view === "creatives" && isAvvoOcean()) return renderAvvoCreatives();
   if (ui.view === "team") return renderTeam();
   if (ui.view === "quick") return renderQuick();
   if (ui.view === "settings") return renderSettings();
@@ -551,14 +559,20 @@ function renderAvvoHome() {
   return `
     <section class="avvo-hero">
       <div><span class="entry-kicker">CRONOGRAMA DE CONTENIDO</span><h2>Océano Avvo</h2><p>${esc(state.settings.welcome)}</p></div>
-      <button class="btn btn-primary" data-action="open-social-form">＋ Nueva publicación</button>
+      <button class="btn btn-primary" data-action="open-social-form">＋ Nueva creatividad</button>
     </section>
-    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver el calendario de esa marca. Sus accesos directos están en Biblioteca.</p></div></header>
+    <section class="stat-grid avvo-creative-stats" aria-label="Estado de las creatividades">${(() => {
+      const social = state.contentItems.filter((item) => item.type === "social");
+      const count = (status) => social.filter((item) => creativeStatus(item) === status).length;
+      return `<button data-action="open-creatives-filter" data-filter="pendiente">${statCard("tasks", "POR DISEÑAR", count("pendiente"), "Sin link de Canva todavía")}</button><button data-action="open-creatives-filter" data-filter="lista">${statCard("alert", "LISTAS PARA PROGRAMAR", count("lista"), "Con Canva, falta la fecha")}</button><button data-action="open-creatives-filter" data-filter="programada">${statCard("calendar", "PROGRAMADAS", count("programada"), "Ya están en el calendario")}</button>`;
+    })()}</section>
+    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver el calendario de esa marca. Las creatividades sin fecha están en Creatividades y los accesos en Biblioteca.</p></div></header>
     <section class="avvo-client-grid">${clients.map((client) => {
       const items = state.contentItems.filter((item) => (item.clientKey || "avvo") === client.key);
-      const next = [...items].filter((item) => item.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date))[0];
+      const next = [...items].filter((item) => item.date && item.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date))[0];
+      const undated = items.filter((item) => !item.date).length;
       const shortcuts = clientLinksFor(client.key).length;
-      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length} ${items.length === 1 ? "publicación" : "publicaciones"} · ${shortcuts} ${shortcuts === 1 ? "acceso" : "accesos"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
+      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length - undated} programadas · ${undated} sin fecha · ${shortcuts} ${shortcuts === 1 ? "acceso" : "accesos"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
     }).join("")}</section>
     <section class="panel avvo-upcoming"><header class="panel-head"><h3>Próximas publicaciones</h3><button class="text-link" data-action="set-view" data-view="calendar">Ver calendario →</button></header>${upcoming.length ? `<div class="content-agenda">${upcoming.map((item) => { const client = clients.find((entry) => entry.key === (item.clientKey || "avvo")); return `<button data-action="edit-content-item" data-id="${item.id}"><span class="content-type type-social">${esc(client?.name || "Avvo")}</span><div><b>${esc(item.title)}</b><small>${formatDate(item.date, true)}</small></div><i>›</i></button>`; }).join("")}</div>` : emptyState(ORDY_ASSETS.notes, "El calendario está vacío", "Abrí una carpeta y creá la primera publicación.")}</section>`;
 }
@@ -634,6 +648,153 @@ function renderSubfolder(folder, subfolder) {
 function renderLinkCard(folder, subfolder, link) {
   const index = subfolder.links.findIndex((item) => item.id === link.id);
   return `<article class="link-card"><div class="link-top"><div style="min-width:0"><h5>${esc(link.title)}</h5><div class="url-line">${esc(domain(link.url))}</div></div><span class="importance importance-${slug(link.importance)}">● ${esc(link.importance)}</span></div><p class="link-note">${esc(link.note || "Sin nota")}</p><div class="link-foot"><span class="link-date">Editado ${formatDate(link.updatedAt)}</span><div class="inline-actions">${ui.librarySort === "manual" ? `<button class="btn btn-icon" data-action="move-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" data-direction="up" aria-label="Mover arriba" ${index === 0 ? "disabled" : ""}>↑</button><button class="btn btn-icon" data-action="move-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" data-direction="down" aria-label="Mover abajo" ${index === subfolder.links.length - 1 ? "disabled" : ""}>↓</button>` : ""}<a class="btn btn-icon" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(link.title)}">↗</a><button class="btn btn-icon" data-action="edit-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" aria-label="Editar ${esc(link.title)}">✎</button><button class="btn btn-icon" data-action="delete-link" data-folder-id="${folder.id}" data-subfolder-id="${subfolder.id}" data-id="${link.id}" aria-label="Eliminar ${esc(link.title)}">×</button></div></div></article>`;
+}
+
+function clientCreatives(clientKey) {
+  return state.contentItems.filter((item) => item.type === "social" && (item.clientKey || "avvo") === clientKey);
+}
+
+function renderCreativeCard(item) {
+  const status = creativeStatus(item);
+  const canva = item.assetUrl
+    ? `<a class="btn btn-quiet btn-small" href="${esc(item.assetUrl)}" target="_blank" rel="noopener noreferrer">Abrir Canva ↗</a><button class="btn btn-icon" data-action="creative-canva" data-id="${item.id}" aria-label="Cambiar link de Canva">✎</button>`
+    : `<button class="btn btn-primary btn-small" data-action="creative-canva" data-id="${item.id}">＋ Link de Canva</button>`;
+  const date = item.date
+    ? `<button class="creative-date" data-action="creative-schedule" data-id="${item.id}" aria-label="Cambiar fecha">${formatDate(item.date, true)} ✎</button>`
+    : `<button class="btn btn-quiet btn-small" data-action="creative-schedule" data-id="${item.id}">Poner fecha</button>`;
+  const deck = creativeSlides(item);
+  const summary = deck.cover || deck.slides.length ? `${deck.format ? `<small class="creative-format">${deck.format} láminas</small>` : ""}${deck.cover && deck.cover.replace(/\s+/g, " ").slice(0, 90) !== item.title ? `<p>${esc(deck.cover)}</p>` : ""}` : item.copy ? `<p>${esc(item.copy)}</p>` : "";
+  return `<article class="creative-card status-${status}"><button class="creative-open" data-action="edit-content-item" data-id="${item.id}"><span class="creative-status">${CREATIVE_STATUS[status]}${item.designed && !item.assetUrl && !item.date ? " · ya hecha" : ""}</span><h4>${esc(item.title)}</h4>${summary}</button><footer><div class="inline-actions">${canva}</div>${date}</footer></article>`;
+}
+
+function renderAvvoCreatives() {
+  const client = currentContentClient();
+  const all = clientCreatives(client.key);
+  const counts = { all: all.length, pendiente: 0, lista: 0, programada: 0 };
+  all.forEach((item) => { counts[creativeStatus(item)] += 1; });
+  const filter = ui.creativeFilter in counts ? ui.creativeFilter : "all";
+  const visible = all.filter((item) => filter === "all" || creativeStatus(item) === filter)
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  const known = AVVO_CREATIVE_TYPES.map(([key]) => key);
+  const columns = [...AVVO_CREATIVE_TYPES, ...(visible.some((item) => !known.includes(item.category)) ? [["sin-tipo", "Sin tipo"]] : [])];
+  const filters = [["all", "Todas"], ["pendiente", "Por diseñar"], ["lista", "Listas para programar"], ["programada", "Programadas"]];
+  return `
+    <header class="view-head"><div><h2>Creatividades de ${esc(client.name)}</h2><p>Las ideas llegan sin fecha. Diseño agrega el link de Canva y después se les pone fecha para que pasen al calendario.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-content-client" data-client="${esc(client.key)}">Calendario de ${esc(client.name)}</button><button class="btn btn-quiet btn-small" data-action="open-brief-import">Importar documento</button><button class="btn btn-primary btn-small" data-action="open-social-form">＋ Creatividad</button></div></header>
+    <nav class="avvo-client-tabs" aria-label="Creatividades por cliente">${avvoContentClients().map((item) => { const pending = clientCreatives(item.key).filter((creative) => !creative.date).length; return `<button class="${item.key === client.key ? "active" : ""}" data-action="select-creatives-client" data-client="${esc(item.key)}">${esc(item.name)}${pending ? ` <small>${pending}</small>` : ""}</button>`; }).join("")}</nav>
+    <div class="segmented creative-filters" role="tablist" aria-label="Filtrar por estado">${filters.map(([key, label]) => `<button class="${filter === key ? "active" : ""}" data-action="creative-filter" data-filter="${key}">${label} <small>${counts[key]}</small></button>`).join("")}</div>
+    ${all.length ? "" : `<div class="creative-hint"><img src="${ORDY_ASSETS.notes}" alt="" /><div><b>${esc(client.name)} todavía no tiene creatividades</b><span>Pegá el documento de diseño de carruseles con <b>Importar documento</b>, o usá el ＋ de cada columna. La fecha se pone después.</span></div></div>`}
+    ${`<section class="creative-board">${columns.map(([key, label]) => { const items = visible.filter((item) => (known.includes(item.category) ? item.category : "sin-tipo") === key); return `<div class="creative-column cat-${key}"><header><h3>${esc(label)}</h3><span>${items.length}</span><button class="btn btn-icon" data-action="new-creative" data-category="${key}" aria-label="Agregar en ${esc(label)}">＋</button></header>${items.length ? items.map(renderCreativeCard).join("") : `<div class="empty-inline">Nada acá por ahora.</div>`}</div>`; }).join("")}</section>`}`;
+}
+
+function renderUnscheduledTray(client) {
+  const items = clientCreatives(client.key).filter((item) => !item.date);
+  if (!items.length) return "";
+  return `<section class="unscheduled-tray"><header><h3>Sin fecha <span>${items.length}</span></h3><button class="text-link" data-action="open-creatives-filter" data-filter="all" data-client="${esc(client.key)}">Ver todas →</button></header><div>${items.map((item) => `<article class="cat-${esc(item.category || "sin-tipo")}"><button class="unscheduled-open" data-action="edit-content-item" data-id="${item.id}"><b>${esc(creativeTypeLabel(item.category))}${item.assetUrl ? "" : " · falta Canva"}</b><span>${esc(item.title)}</span></button><button class="btn btn-primary btn-small" data-action="creative-schedule" data-id="${item.id}">Poner fecha</button></article>`).join("")}</div></section>`;
+}
+
+function openCreativeDetail(item) {
+  const deck = creativeSlides(item);
+  const status = creativeStatus(item);
+  const client = avvoContentClients().find((entry) => entry.key === (item.clientKey || "avvo"));
+  const slideBlock = (label, title, text, index) => `<article class="slide-block"><header><b>${esc(label)}</b><button class="btn btn-quiet btn-small" type="button" data-action="copy-slide" data-id="${item.id}" data-slide="${index}">Copiar</button></header>${title ? `<h4>${esc(title)}</h4>` : ""}${text ? `<p>${esc(text)}</p>` : ""}</article>`;
+  const hasDeck = deck.cover || deck.slides.length;
+  const slides = hasDeck
+    ? `${deck.cover ? slideBlock("Portada", "", deck.cover, -1) : ""}${deck.slides.map((slide, index) => slideBlock(`Diapositiva ${slide.number || index + 1}`, slide.title, slide.text, index)).join("")}`
+    : item.copy ? `<article class="slide-block"><header><b>Texto</b><button class="btn btn-quiet btn-small" type="button" data-action="copy-slide" data-id="${item.id}" data-slide="all">Copiar</button></header><p>${esc(item.copy)}</p></article>` : `<div class="empty-inline">Esta creatividad todavía no tiene texto.</div>`;
+  openModal(`${modalHeader(item.title, `${client?.name || "Avvo"} · ${creativeTypeLabel(item.category)}${deck.format ? ` · ${deck.format} láminas` : ""}`)}<div class="modal-body creative-detail status-${status}">
+    <div class="creative-detail-bar"><span class="creative-status">${CREATIVE_STATUS[status]}</span>
+      ${item.assetUrl ? `<a class="btn btn-primary btn-small" href="${esc(item.assetUrl)}" target="_blank" rel="noopener noreferrer">Abrir Canva ↗</a><button class="btn btn-quiet btn-small" data-action="creative-canva" data-id="${item.id}">Cambiar link</button>` : `<button class="btn btn-primary btn-small" data-action="creative-canva" data-id="${item.id}">＋ Link de Canva</button>`}
+      <button class="btn btn-quiet btn-small" data-action="creative-schedule" data-id="${item.id}">${item.date ? `Fecha: ${formatDate(item.date, true)}` : "Poner fecha"}</button>
+      ${item.assetUrl ? "" : `<button class="btn btn-quiet btn-small" data-action="toggle-creative-done" data-id="${item.id}">${item.designed ? "Quitar “ya hecha”" : "Marcar como ya hecha"}</button>`}
+    </div>
+    <div class="slide-list">${slides}</div>
+    <div class="modal-foot"><button class="btn btn-danger" type="button" data-action="delete-content-item" data-id="${item.id}">Eliminar</button><button class="btn btn-quiet" type="button" data-action="close-modal">Cerrar</button><button class="btn btn-primary" type="button" data-action="edit-creative-full" data-id="${item.id}">Editar</button></div>
+  </div>`);
+}
+
+function copyCreativeSlide(item, which) {
+  const deck = creativeSlides(item);
+  let text = item.copy || "";
+  if (which === "-1") text = deck.cover;
+  else if (which !== "all") { const slide = deck.slides[Number(which)]; text = slide ? [slide.title, slide.text].filter(Boolean).join("\n\n") : ""; }
+  if (!text) return;
+  navigator.clipboard?.writeText(text).then(() => toast("Texto copiado"), () => toast("No se pudo copiar; seleccioná el texto a mano"));
+}
+
+// Acciones de creatividades: se usan desde las tarjetas y desde los modales.
+function handleCreativeAction(action, trigger) {
+  const item = trigger.dataset.id ? findContentItem(trigger.dataset.id) : null;
+  if (action === "creative-unschedule") { unscheduleCreative(trigger.dataset.id); return; }
+  if (!item) return;
+  if (action === "creative-canva") openCreativeCanvaForm(item);
+  if (action === "creative-schedule") openCreativeScheduleForm(item);
+  if (action === "copy-slide") copyCreativeSlide(item, trigger.dataset.slide);
+  if (action === "edit-creative-full") openSocialForm(item);
+  if (action === "toggle-creative-done") { item.designed = !item.designed; item.updatedAt = nowIso(); persist(item.designed ? "Marcada como ya hecha" : "Volvió a por diseñar"); render(); openCreativeDetail(item); }
+}
+
+let pendingBrief = [];
+
+function briefPreviewMarkup(text) {
+  const clients = avvoContentClients();
+  const fallback = currentContentClient();
+  const existing = new Set(state.contentItems.map((item) => `${item.clientKey || "avvo"}|${window.OrdyBrief.normalize(item.title)}`));
+  const parsed = window.OrdyBrief.parseCreativeBrief(text, { clients, defaultClient: fallback.key });
+  pendingBrief = parsed.map((item) => ({ ...item, clientKey: item.clientKey || fallback.key, duplicate: existing.has(`${item.clientKey || fallback.key}|${window.OrdyBrief.normalize(item.title)}`) }));
+  if (!text.trim()) return `<p class="form-hint">Cuando pegues el texto, acá vas a ver cómo se separan las creatividades antes de importarlas.</p>`;
+  if (!pendingBrief.length) return `<div class="empty-inline">No encontramos carruseles. Revisá que el texto tenga “Portada” y “Diapositiva”.</div>`;
+  const groups = clients.map((client) => [client, pendingBrief.filter((item) => item.clientKey === client.key)]).filter(([, items]) => items.length);
+  const fresh = pendingBrief.filter((item) => !item.duplicate).length;
+  return `<p class="brief-total"><b>${pendingBrief.length}</b> creatividades encontradas${fresh !== pendingBrief.length ? ` · ${pendingBrief.length - fresh} ya estaban y se van a saltar` : ""}.</p>${groups.map(([client, items]) => `<section class="brief-group"><h4>${esc(client.name)} <span>${items.length}</span></h4><ul>${items.map((item) => `<li class="${item.duplicate ? "is-duplicate" : ""}"><span class="brief-cat cat-${esc(item.category || "sin-tipo")}">${esc(creativeTypeLabel(item.category))}</span><span>${esc(item.title)}</span><small>${item.format} láminas${item.done ? " · ya hecha" : ""}${item.duplicate ? " · ya existe" : ""}</small></li>`).join("")}</ul></section>`).join("")}`;
+}
+
+function openBriefImport() {
+  pendingBrief = [];
+  openModal(`${modalHeader("Importar documento de carruseles", "Abrí el Word, seleccioná todo (Ctrl+A), copiá (Ctrl+C) y pegalo acá. Ordy separa cada carrusel por cliente y pilar.")}<form class="modal-body" data-form="brief-import"><div class="field-group"><label for="brief-text">Texto del documento</label><textarea class="field brief-text" id="brief-text" name="text" data-action="brief-preview" required placeholder="Cranium Clinic:&#10;Pilar 1. ¿Sabías qué?&#10;La apertura de la mandíbula&#10;Formato: 3 láminas&#10;Portada&#10;…"></textarea><p class="form-hint">Si un bloque no dice de qué cliente es, se asigna a ${esc(currentContentClient().name)}. Las marcadas “YA ESTÁ HECHO” entran como ya hechas.</p></div><div class="brief-preview" data-brief-preview>${briefPreviewMarkup("")}</div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Importar</button></div></form>`);
+}
+
+function importBrief() {
+  const fresh = pendingBrief.filter((item) => !item.duplicate);
+  if (!fresh.length) { toast(pendingBrief.length ? "Esas creatividades ya estaban importadas" : "No encontramos carruseles en el texto"); return; }
+  const now = nowIso();
+  fresh.forEach((item) => state.contentItems.push({
+    id: uid("content"), type: "social", title: item.title, date: "", channel: "", copy: window.OrdyBrief.creativeToText(item),
+    assetUrl: "", responsible: "", clientKey: item.clientKey, category: item.category, designed: item.done, blocks: [], createdAt: now, updatedAt: now,
+  }));
+  const firstClient = fresh[0].clientKey;
+  ui.contentClient = firstClient; ui.creativeFilter = "all"; ui.view = "creatives";
+  persist(`${fresh.length} creatividades importadas`); closeModal(); render();
+}
+
+function openCreativeCanvaForm(item) {
+  openModal(`${modalHeader("Link de Canva", item.title)}<form class="modal-body" data-form="creative-canva" data-id="${item.id}"><div class="field-group"><label for="creative-canva-url">Link del diseño en Canva</label><input class="field" id="creative-canva-url" name="assetUrl" required type="text" inputmode="url" value="${esc(item.assetUrl || "")}" placeholder="https://www.canva.com/design/…" /><p class="form-hint">Con el link, la creatividad queda lista para programar.</p></div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar link</button></div></form>`, true);
+}
+
+function openCreativeScheduleForm(item) {
+  openModal(`${modalHeader(item.date ? "Cambiar fecha" : "Poner fecha", item.title)}<form class="modal-body" data-form="creative-schedule" data-id="${item.id}"><div class="field-group"><label for="creative-date">Fecha de publicación</label><input class="field" id="creative-date" name="date" type="date" required value="${esc(item.date || "")}" /><p class="form-hint">${item.assetUrl ? "Va a aparecer en el calendario de ese día." : "Todavía no tiene link de Canva; igual aparece en el calendario marcada como “falta Canva”."}</p></div><div class="modal-foot">${item.date ? `<button class="btn btn-quiet" type="button" data-action="creative-unschedule" data-id="${item.id}">Quitar fecha</button>` : `<button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button>`}<button class="btn btn-primary" type="submit">Programar</button></div></form>`, true);
+}
+
+function saveCreativeCanva(form, data) {
+  const item = findContentItem(form.dataset.id);
+  const url = safeUrl(data.assetUrl);
+  if (!item) return;
+  if (!url) { toast("Ingresá un link válido de Canva"); return; }
+  item.assetUrl = url; item.updatedAt = nowIso();
+  persist(item.date ? "Link de Canva guardado" : "Lista para programar"); closeModal(); render();
+}
+
+function saveCreativeSchedule(form, data) {
+  const item = findContentItem(form.dataset.id);
+  if (!item || !data.date) return;
+  item.date = data.date; item.updatedAt = nowIso();
+  persist(`Programada para el ${formatDate(item.date, true)}`); closeModal(); render();
+}
+
+function unscheduleCreative(id) {
+  const item = findContentItem(id);
+  if (!item) return;
+  item.date = ""; item.updatedAt = nowIso();
+  persist("Volvió a creatividades sin fecha"); closeModal(); render();
 }
 
 function renderAvvoLibrary() {
@@ -720,12 +881,13 @@ function renderCalendar() {
   for (let day = 1; day <= days; day += 1) {
     const date = `${year}-${String(monthIndex + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     const items = state.contentItems.filter((item) => item.date === date && (!avvoClient || (item.clientKey || "avvo") === avvoClient.key));
-    cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type}" data-action="edit-content-item" data-id="${item.id}"><b>${isAvvoOcean() ? "Publicación" : contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span>${isAvvoOcean() ? "" : `<small>${esc(item.responsible || "Sin asignar")}</small>`}</button>`).join("")}</div></article>`);
+    cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type} ${isAvvoOcean() ? `cat-${esc(item.category || "sin-tipo")}` : ""}" data-action="edit-content-item" data-id="${item.id}"><b>${isAvvoOcean() ? `${esc(creativeTypeLabel(item.category))}${item.assetUrl ? "" : " · falta Canva"}` : contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span>${isAvvoOcean() ? "" : `<small>${esc(item.responsible || "Sin asignar")}</small>`}</button>`).join("")}</div></article>`);
   }
   return `
-    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Título, copy y link de Canva de cada publicación." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions">${avvoClient ? `<button class="btn btn-quiet btn-small" data-action="open-client-library" data-client="${esc(avvoClient.key)}">Accesos de ${esc(avvoClient.name)}</button>` : ""}<button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">＋ Publicación</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
+    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Las creatividades con fecha. Las que todavía no tienen fecha están en la bandeja de abajo." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions">${avvoClient ? `<button class="btn btn-quiet btn-small" data-action="open-client-library" data-client="${esc(avvoClient.key)}">Accesos de ${esc(avvoClient.name)}</button>` : ""}<button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">${avvoClient ? "＋ Creatividad" : "＋ Publicación"}</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
     ${avvoClient ? `<nav class="avvo-client-tabs" aria-label="Calendarios por cliente">${avvoContentClients().map((client) => `<button class="${client.key === avvoClient.key ? "active" : ""}" data-action="select-content-client" data-client="${esc(client.key)}">${esc(client.name)}</button>`).join("")}</nav>` : ""}
     <div class="calendar-toolbar"><button class="btn btn-icon" data-action="calendar-prev" aria-label="Mes anterior">←</button><h3>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h3><button class="btn btn-icon" data-action="calendar-next" aria-label="Mes siguiente">→</button><button class="text-link" data-action="calendar-today">Ir a hoy</button></div>
+    ${avvoClient ? renderUnscheduledTray(avvoClient) : ""}
     <section class="calendar-shell"><div class="calendar-weekdays">${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => `<span>${day}</span>`).join("")}</div><div class="calendar-grid">${cells.join("")}</div></section>`;
 }
 
@@ -836,10 +998,11 @@ function openLinkForm(folderId = "", subfolderId = "", link = null) {
   openModal(`${modalHeader(link ? "Editar link" : "Guardar link", "Poné un nombre que te permita encontrarlo sin recordar dónde estaba.")}<form class="modal-body" data-form="link" data-original-folder-id="${folderId}" data-original-subfolder-id="${subfolderId}" data-id="${link?.id || ""}"><div class="form-grid"><div class="field-group"><label for="link-folder">Carpeta</label><select class="field" id="link-folder" name="folderId" data-action="link-folder-select" required>${folderOptions(chosenFolderId)}</select></div><div class="field-group"><label for="link-subfolder">Subcarpeta</label><select class="field" id="link-subfolder" name="subfolderId" required>${subfolderOptions(chosenFolderId, chosenSubfolderId)}</select><p class="form-hint">Si no aparece ninguna, creá una subcarpeta primero.</p></div><div class="field-group full"><label for="link-title">Título</label><input class="field" id="link-title" name="title" required value="${esc(link?.title || "")}" placeholder="Ej. Drive materiales" /></div><div class="field-group full"><label for="link-url">URL</label><input class="field" id="link-url" name="url" required type="url" value="${esc(link?.url || "")}" placeholder="https://…" /></div><div class="field-group full"><label for="link-note">Nota opcional</label><textarea class="field" id="link-note" name="note">${esc(link?.note || "")}</textarea></div><div class="field-group"><label for="link-importance">Importancia</label><select class="field" id="link-importance" name="importance">${IMPORTANCE.map((value) => `<option ${link?.importance === value ? "selected" : ""}>${value}</option>`).join("")}</select></div></div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar link</button></div></form>`);
 }
 
-function openSocialForm(item = null, presetDate = "") {
+function openSocialForm(item = null, presetDate = "", presetCategory = "") {
   const avvo = isAvvoOcean();
+  const category = item?.category || presetCategory || "";
   const selectedClient = item?.clientKey || ui.contentClient || "avvo";
-  openModal(`${modalHeader(item ? "Editar publicación" : "Nueva publicación", avvo ? "Guardá el título, el copy y el enlace de Canva dentro del calendario del cliente." : "Planificá el contenido y asignalo. La tarea aparecerá automáticamente para la persona responsable.")}<form class="modal-body" data-form="social-content" data-id="${item?.id || ""}"><div class="form-grid">${avvo ? `<div class="field-group full"><label for="social-client">Carpeta del cliente</label><select class="field" id="social-client" name="clientKey" required>${avvoContentClients().map((client) => `<option value="${esc(client.key)}" ${selectedClient === client.key ? "selected" : ""}>${esc(client.name)}</option>`).join("")}</select></div>` : ""}<div class="field-group full"><label for="social-title">Título de la publicación</label><input class="field" id="social-title" name="title" required value="${esc(item?.title || "")}" placeholder="Ej. Lanzamiento del episodio" /></div><div class="field-group"><label for="social-date">Fecha de publicación</label><input class="field" id="social-date" name="date" type="date" required value="${esc(item?.date || presetDate || todayIso())}" /></div>${avvo ? "" : `<div class="field-group"><label for="social-channel">Red social</label><select class="field" id="social-channel" name="channel">${SOCIAL_CHANNELS.map((channel) => `<option ${item?.channel === channel ? "selected" : ""}>${channel}</option>`).join("")}</select></div>`}<div class="field-group full"><label for="social-copy">Copy</label><textarea class="field content-copy" id="social-copy" name="copy" required placeholder="Texto que acompañará la publicación">${esc(item?.copy || "")}</textarea></div><div class="field-group full"><label for="social-asset">${avvo ? "Link de Canva" : "Asset"}</label><input class="field" id="social-asset" name="assetUrl" type="url" value="${esc(item?.assetUrl || "")}" placeholder="Link de Canva${avvo ? "" : " o de la publicación ya posteada"}" /><p class="form-hint">Podés completarlo ahora o agregarlo cuando el diseño esté listo.</p></div>${avvo ? "" : `<div class="field-group"><label for="social-responsible">Responsable</label><select class="field" id="social-responsible" name="responsible" required>${personOptions(item?.responsible || "")}</select></div>`}</div><div class="modal-foot">${item ? `<button class="btn btn-danger" type="button" data-action="delete-content-item" data-id="${item.id}">Eliminar</button>` : ""}<button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Guardar publicación</button></div></form>`);
+  openModal(`${modalHeader(avvo ? (item ? "Editar creatividad" : "Nueva creatividad") : (item ? "Editar publicación" : "Nueva publicación"), avvo ? "Diseño agrega el link de Canva; la fecha se puede poner después." : "Planificá el contenido y asignalo. La tarea aparecerá automáticamente para la persona responsable.")}<form class="modal-body" data-form="social-content" data-id="${item?.id || ""}"><div class="form-grid">${avvo ? `<div class="field-group full"><label for="social-client">Carpeta del cliente</label><select class="field" id="social-client" name="clientKey" required>${avvoContentClients().map((client) => `<option value="${esc(client.key)}" ${selectedClient === client.key ? "selected" : ""}>${esc(client.name)}</option>`).join("")}</select></div>` : ""}${avvo ? `<div class="field-group full"><label>Tipo de creatividad</label><div class="choice-row">${AVVO_CREATIVE_TYPES.map(([value, label]) => `<label class="choice-chip"><input type="radio" name="category" value="${value}" ${category === value ? "checked" : ""} required /><span>${label}</span></label>`).join("")}</div></div>` : ""}<div class="field-group full"><label for="social-title">${avvo ? "Título de la creatividad" : "Título de la publicación"}</label><input class="field" id="social-title" name="title" required value="${esc(item?.title || "")}" placeholder="Ej. Lanzamiento del episodio" /></div><div class="field-group"><label for="social-date">Fecha de publicación${avvo ? " (opcional)" : ""}</label><input class="field" id="social-date" name="date" type="date" ${avvo ? "" : "required"} value="${esc(item?.date || presetDate || (avvo ? "" : todayIso()))}" />${avvo ? `<p class="form-hint">Dejala vacía si todavía no se sabe cuándo se publica.</p>` : ""}</div>${avvo ? "" : `<div class="field-group"><label for="social-channel">Red social</label><select class="field" id="social-channel" name="channel">${SOCIAL_CHANNELS.map((channel) => `<option ${item?.channel === channel ? "selected" : ""}>${channel}</option>`).join("")}</select></div>`}<div class="field-group full"><label for="social-copy">${avvo ? "Contenido del carrusel" : "Copy"}</label><textarea class="field content-copy" id="social-copy" name="copy" ${avvo ? `placeholder="Formato: 3 láminas&#10;&#10;Portada&#10;¿Sabías que…?&#10;&#10;Diapositiva 1 — Título&#10;Texto"` : "required"} placeholder="Texto que acompañará la publicación">${esc(item?.copy || "")}</textarea></div><div class="field-group full"><label for="social-asset">${avvo ? "Link de Canva" : "Asset"}</label><input class="field" id="social-asset" name="assetUrl" type="text" inputmode="url" value="${esc(item?.assetUrl || "")}" placeholder="Link de Canva${avvo ? "" : " o de la publicación ya posteada"}" /><p class="form-hint">Podés completarlo ahora o agregarlo cuando el diseño esté listo.</p></div>${avvo ? "" : `<div class="field-group"><label for="social-responsible">Responsable</label><select class="field" id="social-responsible" name="responsible" required>${personOptions(item?.responsible || "")}</select></div>`}</div><div class="modal-foot">${item ? `<button class="btn btn-danger" type="button" data-action="delete-content-item" data-id="${item.id}">Eliminar</button>` : ""}<button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">${avvo ? "Guardar creatividad" : "Guardar publicación"}</button></div></form>`);
 }
 
 function newsletterBlockMarkup(block = {}, index = 0) {
@@ -915,6 +1078,12 @@ app.addEventListener("click", (event) => {
   if (action === "open-content-client" || action === "select-content-client") { ui.contentClient = trigger.dataset.client || "avvo"; setWorkspaceView("calendar"); }
   if (action === "open-client-library" || action === "select-library-client") { ui.contentClient = trigger.dataset.client || "avvo"; ui.clientLinksQuery = ""; if (ui.view === "library") render(); else setWorkspaceView("library"); }
   if (action === "open-client-link-form") openClientLinkForm();
+  if (action === "select-creatives-client") { ui.contentClient = trigger.dataset.client || "avvo"; render(); }
+  if (action === "open-creatives-filter") { ui.creativeFilter = trigger.dataset.filter || "all"; if (trigger.dataset.client) ui.contentClient = trigger.dataset.client; setWorkspaceView("creatives"); }
+  if (action === "creative-filter") { ui.creativeFilter = trigger.dataset.filter || "all"; render(); }
+  if (action === "new-creative") openSocialForm(null, "", trigger.dataset.category === "sin-tipo" ? "" : trigger.dataset.category);
+  if (action === "open-brief-import") openBriefImport();
+  handleCreativeAction(action, trigger);
   if (action === "edit-client-link") { const link = findClientLink(trigger.dataset.id); if (link) openClientLinkForm(link); }
   if (action === "delete-client-link") deleteClientLink(trigger.dataset.id);
   if (action === "workspace-back") goBackInWorkspace();
@@ -940,7 +1109,7 @@ app.addEventListener("click", (event) => {
   if (action === "open-newsletter-form") { closeModal(); openNewsletterForm(null, trigger.dataset.date || ""); }
   if (action === "edit-content-item") {
     const item = findContentItem(trigger.dataset.id);
-    if (item?.type === "newsletter") openNewsletterForm(item); else if (item) openSocialForm(item);
+    if (item?.type === "newsletter") openNewsletterForm(item); else if (item && isAvvoOcean()) openCreativeDetail(item); else if (item) openSocialForm(item);
   }
   if (action === "calendar-prev") moveCalendarMonth(-1);
   if (action === "calendar-next") moveCalendarMonth(1);
@@ -971,6 +1140,7 @@ modalRoot.addEventListener("click", (event) => {
   if (action === "add-newsletter-block") addNewsletterBlock();
   if (action === "remove-newsletter-block") removeNewsletterBlock(trigger);
   if (action === "delete-content-item") deleteContentItem(trigger.dataset.id);
+  handleCreativeAction(action, trigger);
   if (action === "open-create-contact") { closeModal(); openCreateContact(trigger.dataset.returnToAccess === "true"); }
 });
 
@@ -988,6 +1158,7 @@ window.addEventListener("popstate", (event) => {
 document.addEventListener("input", (event) => {
   const action = event.target.dataset.action;
   if (action === "library-search") { ui.libraryQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="library-search"]'); input?.focus(); input?.setSelectionRange(ui.libraryQuery.length, ui.libraryQuery.length); }); }
+  if (action === "brief-preview") { const box = document.querySelector("[data-brief-preview]"); if (box) box.innerHTML = briefPreviewMarkup(event.target.value); }
   if (action === "client-links-search") { ui.clientLinksQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="client-links-search"]'); input?.focus(); input?.setSelectionRange(ui.clientLinksQuery.length, ui.clientLinksQuery.length); }); }
   if (action === "task-search") { ui.taskQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="task-search"]'); input?.focus(); input?.setSelectionRange(ui.taskQuery.length, ui.taskQuery.length); }); }
   if (action === "global-search" && event.target.value.trim()) { const value = event.target.value.trim(); ui.libraryQuery = value; ui.taskQuery = value; }
@@ -1036,6 +1207,9 @@ document.addEventListener("submit", (event) => {
   if (form.dataset.form === "subfolder") saveSubfolder(form, data);
   if (form.dataset.form === "link") saveLink(form, data);
   if (form.dataset.form === "client-link") saveClientLink(form, data);
+  if (form.dataset.form === "creative-canva") saveCreativeCanva(form, data);
+  if (form.dataset.form === "brief-import") importBrief();
+  if (form.dataset.form === "creative-schedule") saveCreativeSchedule(form, data);
   if (form.dataset.form === "task") saveTask(form, data);
   if (form.dataset.form === "social-content") saveSocialContent(form, data);
   if (form.dataset.form === "newsletter-content") saveNewsletterContent(form, data);
@@ -1131,9 +1305,10 @@ function saveSocialContent(form, data) {
     id: existing?.id || uid("content"),
     type: "social",
     title: data.title.trim(),
-    date: data.date,
+    date: data.date || "",
     channel: data.channel || "",
-    copy: data.copy.trim(),
+    copy: String(data.copy || "").trim(),
+    category: isAvvoOcean() ? (AVVO_CREATIVE_TYPES.some(([key]) => key === data.category) ? data.category : existing?.category || "") : existing?.category || "",
     assetUrl,
     responsible: data.responsible || "",
     clientKey: isAvvoOcean() ? data.clientKey || ui.contentClient || "avvo" : existing?.clientKey || "",
@@ -1142,7 +1317,15 @@ function saveSocialContent(form, data) {
   };
   if (existing) Object.assign(existing, item); else state.contentItems.push(item);
   syncContentTask(item);
-  if (isAvvoOcean()) ui.contentClient = item.clientKey;
+  if (isAvvoOcean()) {
+    ui.contentClient = item.clientKey;
+    persist(existing ? "Creatividad actualizada" : item.date ? "Creatividad programada" : "Creatividad guardada sin fecha");
+    closeModal();
+    if (ui.view !== "creatives" && item.date) { ui.view = "calendar"; ui.calendarMonth = item.date.slice(0, 7); }
+    else if (ui.view !== "calendar") ui.view = "creatives";
+    render();
+    return;
+  }
   persist(existing ? "Publicación actualizada" : "Publicación planificada");
   closeModal(); ui.view = "calendar"; ui.calendarMonth = data.date.slice(0, 7); render();
 }
@@ -1179,7 +1362,7 @@ function saveNewsletterContent(form, data) {
 
 function deleteContentItem(id) {
   const item = findContentItem(id);
-  if (!item || !confirm(isAvvoOcean() ? `¿Eliminar “${item.title}” del calendario?` : `¿Eliminar “${item.title}” del calendario y de las tareas?`)) return;
+  if (!item || !confirm(isAvvoOcean() ? `¿Eliminar la creatividad “${item.title}”?` : `¿Eliminar “${item.title}” del calendario y de las tareas?`)) return;
   state.contentItems = state.contentItems.filter((content) => content.id !== id);
   state.tasks = state.tasks.filter((task) => task.calendarItemId !== id);
   persist("Contenido eliminado"); closeModal(); render();

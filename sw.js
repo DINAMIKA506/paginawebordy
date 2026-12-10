@@ -1,5 +1,5 @@
-const CACHE = "ordy-shell-v4";
-const SHELL = ["/", "/styles.css", "/admin.js", "/theme-contrast.js", "/app.js", "/brand-logo.png", "/brand-avatar.png", "/ordy-desk.png"];
+const CACHE = "ordy-shell-v5";
+const SHELL = ["/", "/styles.css", "/admin.js", "/theme-contrast.js", "/creative-brief.js", "/app.js", "/brand-logo.png", "/brand-avatar.png", "/ordy-desk.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
