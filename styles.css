@@ -967,7 +967,7 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .unscheduled-tray > header h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 14px; }
 .unscheduled-tray > header h3 span { padding: 2px 8px; border-radius: 999px; color: var(--muted); background: var(--surface-soft); font-size: 10px; }
 .unscheduled-tray > div { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
-.unscheduled-tray article { --cat: #7b8794; flex: 0 0 230px; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-left: 4px solid var(--cat); border-radius: 13px; background: var(--surface-soft); }
+.unscheduled-tray article { flex: 0 0 230px; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-left: 4px solid var(--cat, #7b8794); border-radius: 13px; background: var(--surface-soft); }
 .unscheduled-open { display: grid; gap: 3px; padding: 0; border: 0; color: var(--ink); background: none; text-align: left; cursor: pointer; }
 .unscheduled-open b { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: .05em; }
 .unscheduled-open span { overflow: hidden; font-size: 12px; font-weight: 760; text-overflow: ellipsis; white-space: nowrap; }
@@ -981,3 +981,23 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 .creative-hint img { width: 54px; height: auto; }
 .creative-hint div { display: grid; gap: 3px; }
 .creative-hint span { color: var(--muted); font-size: 13px; }
+.creative-format { justify-self: start; color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.creative-detail-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.creative-detail .creative-status { margin-right: 4px; }
+.slide-list { display: grid; gap: 10px; max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.slide-block { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-soft); }
+.slide-block header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.slide-block header b { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.slide-block h4 { margin: 0 0 4px; font-size: 14px; }
+.slide-block p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-line; }
+.brief-text { min-height: 180px; font-size: 13px; }
+.brief-preview { max-height: 38vh; overflow-y: auto; margin-top: 12px; }
+.brief-total { margin: 0 0 10px; font-size: 13px; }
+.brief-group h4 { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; font-size: 13px; }
+.brief-group h4 span { padding: 1px 7px; border-radius: 999px; color: var(--muted); background: var(--surface-soft); font-size: 10px; }
+.brief-group ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.brief-group li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--surface-soft); font-size: 12px; }
+.brief-group li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.brief-group li small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.brief-group li.is-duplicate { opacity: .5; }
+.brief-cat { padding: 2px 7px; border-radius: 999px; color: white; background: var(--cat, #7b8794); font-size: 9px; font-weight: 850; }
