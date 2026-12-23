@@ -1103,3 +1103,4 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 /* El banner de inicio sigue la paleta elegida en Apariencia */
 .brand-avvo .avvo-hero { color: var(--sidebar-ink); background: linear-gradient(135deg, var(--sidebar), color-mix(in srgb, var(--sidebar) 80%, var(--primary))); }
 .brand-avvo .avvo-hero :is(p, .entry-kicker) { color: color-mix(in srgb, var(--sidebar-ink) 86%, var(--sidebar)); }
+.brand-avvo .avvo-hero .btn-primary { color: var(--sidebar); background: var(--sidebar-ink); box-shadow: none; }
