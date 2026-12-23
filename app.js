@@ -19,13 +19,15 @@ const ORDY_ASSETS = {
 const ORDY_THEME = { primary: "#4e4bf7", secondary: "#b1b1fc", surface: "#f6f7fc", panel: "#ffffff", sidebar: "#172354", sidebarInk: "#ffffff", ink: "#172052" };
 const CIRCULOS_THEME = { primary: "#ff8aca", secondary: "#463755", surface: "#f9f1e9", panel: "#ffffff", sidebar: "#463755", sidebarInk: "#f4e9ef", ink: "#231f20" };
 const AVVO_CONTENT_CLIENTS = [
-  { key: "avvo", name: "Avvo" },
-  { key: "cranium", name: "Cranium" },
-  { key: "mauricio", name: "Mauricio" },
-  { key: "vale", name: "Vale" },
-  { key: "doctor-vision", name: "Doctor Vision" },
-  { key: "welldone", name: "Welldone" },
+  { key: "avvo", name: "Avvo", color: "#556c30", ink: "#ffffff" },
+  { key: "cranium", name: "Cranium", color: "#f2c230", ink: "#2b2408" },
+  { key: "mauricio", name: "Mauricio", color: "#1e3a6e", ink: "#ffffff" },
+  { key: "vale", name: "Vale", color: "#eda6be", ink: "#3d1424" },
+  { key: "doctor-vision", name: "Doctor Vision", color: "#1d4ed8", ink: "#ffffff" },
+  { key: "welldone", name: "Welldone", color: "#3cc9c4", ink: "#06302e" },
 ];
+// Solo existe en la biblioteca: guarda links de clientes anteriores o sin identificar.
+const AVVO_ARCHIVE = { key: "archivo", name: "Otros", color: "#7b8794", ink: "#ffffff" };
 
 const spaceTypes = [
   ["clientes", "Clientes y proyectos", "Seguimiento sin perder accesos ni próximos pasos."],
@@ -55,6 +57,7 @@ const ui = {
   contentClient: "avvo",
   clientLinksQuery: "",
   creativeFilter: "all",
+  clientLinksReview: false,
 };
 const AVVO_CREATIVE_TYPES = [["sabias-que", "Sabías que"], ["recomendaciones", "Recomendaciones"], ["beneficios", "Beneficios"], ["especiales", "Fechas especiales"]];
 const CREATIVE_STATUS = { pendiente: "Por diseñar", lista: "Lista para programar", programada: "Programada" };
@@ -62,7 +65,7 @@ function creativeTypeLabel(key) { return AVVO_CREATIVE_TYPES.find(([value]) => v
 // Una creatividad pasa de "por diseñar" (sin Canva) a "lista" (con Canva, sin fecha) y a "programada" (con fecha).
 function creativeStatus(item) { return item.date ? "programada" : item.assetUrl || item.designed ? "lista" : "pendiente"; }
 function creativeSlides(item) { return window.OrdyBrief ? window.OrdyBrief.slidesFromText(item.copy || "") : { format: 0, cover: "", slides: [] }; }
-const CLIENT_LINK_CATEGORIES = ["Drive", "Canva", "Redes sociales", "Marca", "Documentos", "Otro"];
+const CLIENT_LINK_CATEGORIES = ["Drive", "Carruseles", "Historias y reels", "Plantillas", "Contacto y ubicación", "Fechas especiales", "Promos y eventos", "Marca", "Impresos", "Canva", "Redes sociales", "Documentos", "Otro"];
 
 function uid(prefix = "id") {
   const value = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -145,6 +148,7 @@ function normalizeOceanState(saved) {
   if (!Array.isArray(saved.contentItems)) saved.contentItems = [];
   if (!Array.isArray(saved.contentClients)) saved.contentClients = [];
   if (!Array.isArray(saved.clientLinks)) saved.clientLinks = [];
+  if (!saved.clientPlans || typeof saved.clientPlans !== "object") saved.clientPlans = {};
   if (!Array.isArray(saved.team)) saved.team = [];
   if (!Array.isArray(saved.internalClients)) saved.internalClients = [];
   if (!Array.isArray(saved.stockBatches)) saved.stockBatches = [];
@@ -245,7 +249,8 @@ function formatDate(value, short = false) {
 }
 
 function isDone(task) { return task.status === "Listo"; }
-function todayIso() { return new Date().toISOString().slice(0, 10); }
+// Fecha local: con la hora UTC, en Costa Rica "hoy" saltaba a mañana desde las 6 p. m.
+function todayIso() { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 function isOverdue(task) { return Boolean(task.dueDate && task.dueDate < todayIso() && !isDone(task)); }
 function isToday(task) { return task.dueDate === todayIso() && !isDone(task); }
 function isUpcoming(task) { return Boolean(task.dueDate && task.dueDate > todayIso() && !isDone(task)); }
@@ -263,6 +268,11 @@ function clientLinksFor(clientKey) { return (state.clientLinks || []).filter((li
 function isCirculosOcean() { return state.templateKey === "circulos333"; }
 function isAvvoOcean() { return state.templateKey === "avvo"; }
 function avvoContentClients() { return Array.isArray(state.contentClients) && state.contentClients.length ? state.contentClients : AVVO_CONTENT_CLIENTS; }
+function avvoLibraryClients() { return [...avvoContentClients(), AVVO_ARCHIVE]; }
+function currentLibraryClient() { return avvoLibraryClients().find((client) => client.key === ui.contentClient) || avvoContentClients()[0]; }
+function clientColors(client) { return `--client:${esc(client.color || "#4e4bf7")};--client-ink:${esc(client.ink || "#ffffff")}`; }
+function clientStock(client) { return window.OrdyStock.stockSummary(clientCreatives(client.key), { today: todayIso(), perWeek: state.clientPlans?.[client.key]?.perWeek }); }
+function weeksLabel(stock) { return stock.weeks ? `${stock.weeks} ${stock.weeks === 1 ? "semana" : "semanas"}` : "Sin stock"; }
 function currentContentClient() { return avvoContentClients().find((client) => client.key === ui.contentClient) || avvoContentClients()[0]; }
 function memberNames() { return state.team.map((member) => member.name).filter(Boolean); }
 
@@ -442,7 +452,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${navButton("home", "Inicio")}${isAvvoOcean() ? navButton("creatives", "Creatividades") : ""}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
+  return `${navButton("home", "Inicio")}${isAvvoOcean() ? navButton("stock", "Stock") + navButton("client", "Clientes") + navButton("creatives", "Creatividades") : ""}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", isAvvoOcean() ? "Links" : "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
@@ -494,6 +504,8 @@ function renderView() {
   if (ui.view === "tasks") return renderTasks();
   if (ui.view === "calendar") return renderCalendar();
   if (ui.view === "creatives" && isAvvoOcean()) return renderAvvoCreatives();
+  if (ui.view === "client" && isAvvoOcean()) return renderAvvoClient();
+  if (ui.view === "stock" && isAvvoOcean()) return renderAvvoStock();
   if (ui.view === "team") return renderTeam();
   if (ui.view === "quick") return renderQuick();
   if (ui.view === "settings") return renderSettings();
@@ -566,13 +578,11 @@ function renderAvvoHome() {
       const count = (status) => social.filter((item) => creativeStatus(item) === status).length;
       return `<button data-action="open-creatives-filter" data-filter="pendiente">${statCard("tasks", "POR DISEÑAR", count("pendiente"), "Sin link de Canva todavía")}</button><button data-action="open-creatives-filter" data-filter="lista">${statCard("alert", "LISTAS PARA PROGRAMAR", count("lista"), "Con Canva, falta la fecha")}</button><button data-action="open-creatives-filter" data-filter="programada">${statCard("calendar", "PROGRAMADAS", count("programada"), "Ya están en el calendario")}</button>`;
     })()}</section>
-    <header class="view-head avvo-folder-head"><div><h2>Carpetas por cliente</h2><p>Abrí una carpeta para ver el calendario de esa marca. Las creatividades sin fecha están en Creatividades y los accesos en Biblioteca.</p></div></header>
+    <header class="view-head avvo-folder-head"><div><h2>Clientes</h2><p>Abrí un cliente para ver su stock, sus próximas publicaciones y sus links.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="set-view" data-view="stock">Ver todo el stock</button></div></header>
     <section class="avvo-client-grid">${clients.map((client) => {
-      const items = state.contentItems.filter((item) => (item.clientKey || "avvo") === client.key);
-      const next = [...items].filter((item) => item.date && item.date >= todayIso()).sort((a, b) => a.date.localeCompare(b.date))[0];
-      const undated = items.filter((item) => !item.date).length;
-      const shortcuts = clientLinksFor(client.key).length;
-      return `<button class="avvo-client-card" data-action="open-content-client" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${items.length - undated} programadas · ${undated} sin fecha · ${shortcuts} ${shortcuts === 1 ? "acceso" : "accesos"}</p>${next ? `<small>Próxima: ${formatDate(next.date, true)}</small>` : `<small>Sin publicaciones próximas</small>`}</div><i>›</i></button>`;
+      const stock = clientStock(client);
+      const next = clientCreatives(client.key).filter((item) => item.date && item.date >= todayIso()).sort((x, y) => x.date.localeCompare(y.date))[0];
+      return `<button class="avvo-client-card" style="${clientColors(client)}" data-action="open-client-home" data-client="${esc(client.key)}"><span>${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(client.name)}</h3><p>${next ? `Próxima: ${formatDate(next.date, true)}` : "Sin publicaciones próximas"} · ${clientLinksFor(client.key).length} links</p><b class="stock-pill level-${stock.level}">${stock.weeks ? `Stock para ${weeksLabel(stock)}` : "Sin stock"}</b></div><i>›</i></button>`;
     }).join("")}</section>
     <section class="panel avvo-upcoming"><header class="panel-head"><h3>Próximas publicaciones</h3><button class="text-link" data-action="set-view" data-view="calendar">Ver calendario →</button></header>${upcoming.length ? `<div class="content-agenda">${upcoming.map((item) => { const client = clients.find((entry) => entry.key === (item.clientKey || "avvo")); return `<button data-action="edit-content-item" data-id="${item.id}"><span class="content-type type-social">${esc(client?.name || "Avvo")}</span><div><b>${esc(item.title)}</b><small>${formatDate(item.date, true)}</small></div><i>›</i></button>`; }).join("")}</div>` : emptyState(ORDY_ASSETS.notes, "El calendario está vacío", "Abrí una carpeta y creá la primera publicación.")}</section>`;
 }
@@ -679,11 +689,75 @@ function renderAvvoCreatives() {
   const columns = [...AVVO_CREATIVE_TYPES, ...(visible.some((item) => !known.includes(item.category)) ? [["sin-tipo", "Sin tipo"]] : [])];
   const filters = [["all", "Todas"], ["pendiente", "Por diseñar"], ["lista", "Listas para programar"], ["programada", "Programadas"]];
   return `
-    <header class="view-head"><div><h2>Creatividades de ${esc(client.name)}</h2><p>Las ideas llegan sin fecha. Diseño agrega el link de Canva y después se les pone fecha para que pasen al calendario.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-content-client" data-client="${esc(client.key)}">Calendario de ${esc(client.name)}</button><button class="btn btn-quiet btn-small" data-action="open-brief-import">Importar documento</button><button class="btn btn-primary btn-small" data-action="open-social-form">＋ Creatividad</button></div></header>
-    <nav class="avvo-client-tabs" aria-label="Creatividades por cliente">${avvoContentClients().map((item) => { const pending = clientCreatives(item.key).filter((creative) => !creative.date).length; return `<button class="${item.key === client.key ? "active" : ""}" data-action="select-creatives-client" data-client="${esc(item.key)}">${esc(item.name)}${pending ? ` <small>${pending}</small>` : ""}</button>`; }).join("")}</nav>
+    <header class="view-head"><div><h2>Creatividades de ${esc(client.name)}</h2><p>Las ideas llegan sin fecha. Diseño agrega el link de Canva y después se les pone fecha para que pasen al calendario.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-brief-import">Importar documento</button><button class="btn btn-primary btn-small" data-action="open-social-form">＋ Creatividad</button></div></header>
+    ${avvoClientNav(client, "creatives")}
     <div class="segmented creative-filters" role="tablist" aria-label="Filtrar por estado">${filters.map(([key, label]) => `<button class="${filter === key ? "active" : ""}" data-action="creative-filter" data-filter="${key}">${label} <small>${counts[key]}</small></button>`).join("")}</div>
     ${all.length ? "" : `<div class="creative-hint"><img src="${ORDY_ASSETS.notes}" alt="" /><div><b>${esc(client.name)} todavía no tiene creatividades</b><span>Pegá el documento de diseño de carruseles con <b>Importar documento</b>, o usá el ＋ de cada columna. La fecha se pone después.</span></div></div>`}
     ${`<section class="creative-board">${columns.map(([key, label]) => { const items = visible.filter((item) => (known.includes(item.category) ? item.category : "sin-tipo") === key); return `<div class="creative-column cat-${key}"><header><h3>${esc(label)}</h3><span>${items.length}</span><button class="btn btn-icon" data-action="new-creative" data-category="${key}" aria-label="Agregar en ${esc(label)}">＋</button></header>${items.length ? items.map(renderCreativeCard).join("") : `<div class="empty-inline">Nada acá por ahora.</div>`}</div>`; }).join("")}</section>`}`;
+}
+
+// Mismas pestañas en las cuatro secciones: arriba el cliente, abajo qué parte del cliente.
+function avvoClientNav(client, view) {
+  const actions = { client: "open-client-home", creatives: "select-creatives-client", calendar: "select-content-client", library: "select-library-client" };
+  const list = view === "library" ? avvoLibraryClients() : avvoContentClients();
+  const sections = [["client", "Resumen"], ["creatives", "Creatividades"], ["calendar", "Calendario"], ["library", "Links"]];
+  const badge = (item) => (view === "library" ? clientLinksFor(item.key).length : view === "creatives" ? clientCreatives(item.key).filter((creative) => !creative.date).length : 0);
+  return `<nav class="avvo-client-tabs" aria-label="Elegir cliente">${list.map((item) => `<button class="${item.key === client.key ? "active" : ""}" style="${clientColors(item)}" data-action="${actions[view]}" data-client="${esc(item.key)}" ${item.key === client.key ? 'aria-current="true"' : ""}>${esc(item.name)}${badge(item) ? ` <small>${badge(item)}</small>` : ""}</button>`).join("")}</nav>
+    ${client.key === AVVO_ARCHIVE.key ? "" : `<nav class="client-sections" aria-label="Secciones de ${esc(client.name)}">${sections.map(([key, label]) => `<button class="${key === view ? "active" : ""}" data-action="set-view" data-view="${key}" ${key === view ? 'aria-current="page"' : ""}>${label}</button>`).join("")}</nav>`}`;
+}
+
+function stockSentence(stock) {
+  if (stock.weeks) return `Alcanza para ${weeksLabel(stock)}, hasta el ${formatDate(stock.coversUntil, true)}`;
+  return stock.stock ? "No alcanza para una semana completa" : "No hay piezas diseñadas en reserva";
+}
+
+function creativeRow(item) {
+  return `<button data-action="edit-content-item" data-id="${item.id}"><span class="brief-cat cat-${esc(item.category || "sin-tipo")}">${esc(creativeTypeLabel(item.category))}</span><div><b>${esc(item.title)}</b><small>${item.date ? formatDate(item.date, true) : "Sin fecha"}${item.assetUrl || item.designed ? "" : " · falta diseño"}</small></div><i>›</i></button>`;
+}
+
+function renderAvvoClient() {
+  const client = currentContentClient();
+  const stock = clientStock(client);
+  const all = clientCreatives(client.key);
+  const byDate = (a, b) => a.date.localeCompare(b.date);
+  const upcoming = all.filter((item) => item.date && item.date >= todayIso()).sort(byDate).slice(0, 4);
+  const toDesign = all.filter((item) => creativeStatus(item) === "pendiente").slice(0, 4);
+  const nextReady = all.find((item) => creativeStatus(item) === "lista" && item.category === stock.nextType);
+  const links = clientLinksFor(client.key).sort((a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important))).slice(0, 6);
+  const total = clientLinksFor(client.key).length;
+  const types = [...AVVO_CREATIVE_TYPES, ...(stock.types["sin-tipo"] ? [["sin-tipo", "Sin tipo"]] : [])];
+  return `
+    ${avvoClientNav(client, "client")}
+    <section class="client-hero level-${stock.level}" style="${clientColors(client)}"><span class="client-mark" aria-hidden="true">${esc(client.name.slice(0, 1).toUpperCase())}</span><div><h2>${esc(client.name)}</h2><p>${stockSentence(stock)}</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-brief-import">Importar documento</button><button class="btn btn-primary btn-small" data-action="open-social-form">＋ Creatividad</button></div></section>
+    <section class="client-grid">
+      <article class="panel client-stock"><header class="panel-head"><h3>Stock</h3><label class="plan-select">Publica <select data-action="client-plan" data-client="${esc(client.key)}">${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === stock.perWeek ? "selected" : ""}>${n}</option>`).join("")}</select> por semana</label></header>
+        <table class="stock-mini"><thead><tr><th scope="col">Tipo</th><th scope="col">Por diseñar</th><th scope="col">Listas</th><th scope="col">Con fecha</th></tr></thead><tbody>${types.map(([key, label]) => { const cell = stock.types[key]; return `<tr class="cat-${key}"><th scope="row">${esc(label)}</th><td>${cell.toDesign}</td><td>${cell.ready}</td><td>${cell.scheduled}</td></tr>`; }).join("")}</tbody></table>
+        <div class="next-type"><div><small>Según el orden, sigue</small><b>${esc(creativeTypeLabel(stock.nextType))}</b><span>${nextReady ? esc(nextReady.title) : "No hay ninguna lista de este tipo"}</span></div>${nextReady ? `<button class="btn btn-primary btn-small" data-action="creative-schedule" data-id="${nextReady.id}">Poner fecha</button>` : `<button class="btn btn-quiet btn-small" data-action="new-creative" data-category="${stock.nextType}">Agregar</button>`}</div>
+      </article>
+      <article class="panel"><header class="panel-head"><h3>Links a mano</h3><button class="text-link" data-action="open-client-library" data-client="${esc(client.key)}">${total ? `Ver los ${total}` : "Abrir links"} →</button></header>${links.length ? `<ul class="link-rows">${links.map((link) => `<li><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(link.title)}</b><small>${esc(link.category)}</small></a></li>`).join("")}</ul><p class="form-hint">La estrella en Links decide cuáles aparecen primero acá.</p>` : emptyState("↗", "Todavía no hay links", "Guardá el Drive, el manual de marca y los Canva de este cliente.", `<button class="btn btn-quiet btn-small" data-action="open-client-library" data-client="${esc(client.key)}">Agregar links</button>`)}</article>
+      <article class="panel"><header class="panel-head"><h3>Próximas publicaciones</h3><button class="text-link" data-action="open-content-client" data-client="${esc(client.key)}">Calendario →</button></header>${upcoming.length ? `<div class="content-agenda">${upcoming.map(creativeRow).join("")}</div>` : `<div class="empty-inline">No hay nada con fecha todavía.</div>`}</article>
+      <article class="panel"><header class="panel-head"><h3>Por diseñar</h3><button class="text-link" data-action="open-creatives-filter" data-filter="pendiente" data-client="${esc(client.key)}">Ver todas →</button></header>${toDesign.length ? `<div class="content-agenda">${toDesign.map(creativeRow).join("")}</div>` : `<div class="empty-inline">Diseño está al día con este cliente.</div>`}</article>
+    </section>`;
+}
+
+function avvoStockRows() {
+  return avvoContentClients().map((client) => ({ client, stock: clientStock(client) })).sort((a, b) => a.stock.weeks - b.stock.weeks || b.stock.toDesign - a.stock.toDesign);
+}
+
+function renderAvvoStock() {
+  const rows = avvoStockRows();
+  const low = rows.filter((row) => row.stock.weeks < 1).length;
+  return `
+    <header class="view-head"><div><h2>Stock por cliente</h2><p>${low ? `${low} ${low === 1 ? "cliente no tiene" : "clientes no tienen"} stock para la próxima semana. Van primero.` : "Todos los clientes tienen al menos una semana cubierta."}</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="copy-stock">Copiar resumen para WhatsApp</button><button class="btn btn-primary btn-small" data-action="open-brief-import">Importar documento</button></div></header>
+    <section class="panel stock-shell"><table class="stock-table"><thead><tr><th scope="col">Cliente</th><th scope="col">Alcanza para</th>${AVVO_CREATIVE_TYPES.map(([, label]) => `<th scope="col">${label}</th>`).join("")}<th scope="col">Sigue</th></tr></thead><tbody>${rows.map(({ client, stock }) => `<tr style="${clientColors(client)}"><th scope="row"><button data-action="open-client-home" data-client="${esc(client.key)}"><span class="client-mark" aria-hidden="true">${esc(client.name.slice(0, 1))}</span>${esc(client.name)}</button></th><td data-label="Alcanza para"><b class="stock-pill level-${stock.level}">${weeksLabel(stock)}</b>${stock.coversUntil ? `<small>hasta ${formatDate(stock.coversUntil, true)}</small>` : ""}</td>${AVVO_CREATIVE_TYPES.map(([key, label]) => { const cell = stock.types[key]; const ready = cell.ready + cell.scheduled; return `<td data-label="${label}"><b class="${ready ? "" : "is-zero"}">${ready}</b>${cell.toDesign ? `<small>${cell.toDesign} por diseñar</small>` : ""}</td>`; }).join("")}<td data-label="Sigue">${esc(creativeTypeLabel(stock.nextType))}</td></tr>`).join("")}</tbody></table></section>
+    <p class="form-hint">El número grande son piezas ya diseñadas que no se han publicado. Las fechas especiales no suman semanas. Cuántas publica cada cliente por semana se cambia en su resumen.</p>`;
+}
+
+function stockAsText() {
+  return [`*Stock al ${formatDate(todayIso(), true)}*`, ...avvoStockRows().map(({ client, stock }) => {
+    const pending = AVVO_CREATIVE_TYPES.filter(([key]) => stock.types[key].toDesign).map(([key, label]) => `${stock.types[key].toDesign} de ${label}`).join(", ");
+    return `\n*${client.name}:* ${stock.weeks ? `alcanza para ${weeksLabel(stock)}` : "sin stock"}\n- Sigue: ${creativeTypeLabel(stock.nextType)}${pending ? `\n- Por diseñar: ${pending}` : ""}`;
+  })].join("\n");
 }
 
 function renderUnscheduledTray(client) {
@@ -798,31 +872,81 @@ function unscheduleCreative(id) {
 }
 
 function renderAvvoLibrary() {
-  const client = currentContentClient();
+  const client = currentLibraryClient();
   const query = ui.clientLinksQuery.trim().toLowerCase();
-  const all = clientLinksFor(client.key);
-  const links = all.filter((link) => !query || [link.title, link.note, link.url, link.category].join(" ").toLowerCase().includes(query));
-  const categoryOf = (link) => (CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro");
-  const sorted = [...links].sort((a, b) => Number(Boolean(b.important)) - Number(Boolean(a.important))
-    || CLIENT_LINK_CATEGORIES.indexOf(categoryOf(a)) - CLIENT_LINK_CATEGORIES.indexOf(categoryOf(b))
-    || a.title.localeCompare(b.title, "es"));
-  const addButton = `<button class="btn btn-primary btn-small" data-action="open-client-link-form">＋ Acceso directo</button>`;
+  const names = Object.fromEntries(avvoLibraryClients().map((item) => [item.key, item.name]));
+  const all = query ? state.clientLinks : clientLinksFor(client.key);
+  const toReview = clientLinksFor(client.key).filter((link) => link.review).length;
+  const onlyReview = ui.clientLinksReview && toReview && !query;
+  const links = all.filter((link) => (!query || [link.title, link.note, link.url, link.category, link.origin, names[link.clientKey]].join(" ").toLowerCase().includes(query)) && (!onlyReview || link.review));
+  const groupOf = (link) => (query ? names[link.clientKey] || AVVO_ARCHIVE.name : client.key === AVVO_ARCHIVE.key ? link.origin || "Sin identificar" : link.important ? "Importantes" : CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro");
+  const order = query ? avvoLibraryClients().map((item) => item.name) : client.key === AVVO_ARCHIVE.key ? [...new Set(links.map(groupOf))].sort((a, b) => a.localeCompare(b, "es")) : ["Importantes", ...CLIENT_LINK_CATEGORIES];
+  const groups = order.map((name) => [name, links.filter((link) => groupOf(link) === name)]).filter(([, items]) => items.length);
+  const addButton = `<button class="btn btn-primary btn-small" data-action="open-client-link-form">＋ Link</button>`;
   return `
-    <header class="view-head"><div><h2>Biblioteca de ${esc(client.name)}</h2><p>Los accesos directos importantes de cada cliente: Drive, Canva, redes, manual de marca y más.</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-content-client" data-client="${esc(client.key)}">Calendario de ${esc(client.name)}</button>${addButton}</div></header>
-    <nav class="avvo-client-tabs" aria-label="Bibliotecas por cliente">${avvoContentClients().map((item) => { const count = clientLinksFor(item.key).length; return `<button class="${item.key === client.key ? "active" : ""}" data-action="select-library-client" data-client="${esc(item.key)}">${esc(item.name)}${count ? ` <small>${count}</small>` : ""}</button>`; }).join("")}</nav>
-    ${all.length ? `<div class="toolbar"><div class="toolbar-search"><input type="search" value="${esc(ui.clientLinksQuery)}" data-action="client-links-search" placeholder="Buscar en los accesos de ${esc(client.name)}…" aria-label="Buscar accesos directos" /></div></div>` : ""}
-    ${sorted.length ? `<section class="quick-grid client-link-grid">${sorted.map(renderClientLinkCard).join("")}</section>`
-      : all.length ? emptyState("⌕", "No encontramos ese acceso", "Probá con otro nombre, nota o enlace.")
-      : emptyState(ORDY_ASSETS.avatar, `${client.name} todavía no tiene accesos`, "Guardá acá los enlaces que siempre buscás: la carpeta de Drive, el Canva, las redes o el manual de marca.", addButton)}`;
+    <header class="view-head"><div><h2>${client.key === AVVO_ARCHIVE.key ? "Otros links" : `Links de ${esc(client.name)}`}</h2><p>${client.key === AVVO_ARCHIVE.key ? "Clientes anteriores y links sin identificar. Editá uno para pasarlo a su cliente." : "Drive, Canva, manual de marca y todo lo que hay que tener a mano."}</p></div><div class="head-actions"><button class="btn btn-quiet btn-small" data-action="open-link-import">Importar lista</button>${addButton}</div></header>
+    ${avvoClientNav(client, "library")}
+    ${state.clientLinks.length ? `<div class="toolbar"><div class="toolbar-search"><input type="search" value="${esc(ui.clientLinksQuery)}" data-action="client-links-search" placeholder="Buscar en todos los clientes…" aria-label="Buscar links en todos los clientes" /></div>${toReview && !query ? `<button class="btn btn-quiet btn-small ${onlyReview ? "is-on" : ""}" data-action="toggle-link-review" aria-pressed="${Boolean(onlyReview)}">Por confirmar <small>${toReview}</small></button>` : ""}</div>` : ""}
+    ${groups.length ? groups.map(([name, items]) => `<section class="link-section"><h3>${esc(name)} <span>${items.length}</span></h3><div class="link-table">${items.map(renderClientLinkRow).join("")}</div></section>`).join("")
+      : query ? emptyState("⌕", "No encontramos ese link", "Probá con otro nombre, nota o cliente.")
+      : emptyState(ORDY_ASSETS.avatar, `${client.name} todavía no tiene links`, "Guardá uno por uno o importá una lista completa.", addButton)}`;
 }
 
-function renderClientLinkCard(link) {
-  return `<article class="quick-card client-link-card ${link.important ? "is-important" : ""}"><div class="client-link-top"><span class="quick-icon">↗</span><div class="client-link-tags"><span class="client-link-category">${esc(CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro")}</span>${link.important ? `<span class="importance importance-alta">★ Importante</span>` : ""}</div><div class="inline-actions"><button class="btn btn-icon" data-action="edit-client-link" data-id="${esc(link.id)}" aria-label="Editar ${esc(link.title)}">✎</button><button class="btn btn-icon" data-action="delete-client-link" data-id="${esc(link.id)}" aria-label="Eliminar ${esc(link.title)}">×</button></div></div><h3>${esc(link.title)}</h3>${link.note ? `<p>${esc(link.note)}</p>` : ""}<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">Abrir ${esc(domain(link.url))} →</a></article>`;
+function renderClientLinkRow(link) {
+  const id = esc(link.id);
+  const title = esc(link.title);
+  return `<article class="link-row"><button class="star ${link.important ? "is-on" : ""}" data-action="star-client-link" data-id="${id}" aria-pressed="${Boolean(link.important)}" aria-label="Marcar ${title} como importante">${link.important ? "★" : "☆"}</button><a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer"><b>${title}</b><small>${esc([domain(link.url), link.note].filter(Boolean).join(" · "))}</small></a>${link.review ? `<button class="review-chip" data-action="confirm-client-link" data-id="${id}" aria-label="Confirmar que ${title} es de este cliente">Por confirmar ✓</button>` : ""}<div class="inline-actions"><button class="btn btn-icon" data-action="copy-client-link" data-id="${id}" aria-label="Copiar link de ${title}">⧉</button><button class="btn btn-icon" data-action="edit-client-link" data-id="${id}" aria-label="Editar ${title}">✎</button><button class="btn btn-icon" data-action="delete-client-link" data-id="${id}" aria-label="Eliminar ${title}">×</button></div></article>`;
+}
+
+let pendingLinks = [];
+
+function linkImportPreview(text) {
+  const known = new Set(state.clientLinks.map((link) => link.url));
+  pendingLinks = window.OrdyStock.parseLinkList(text).map((link) => ({ ...link, url: safeUrl(link.url) })).filter((link) => link.url && !known.has(link.url) && known.add(link.url));
+  if (!text.trim()) return "";
+  if (!pendingLinks.length) return `<div class="empty-inline">No hay links nuevos. La lista necesita una columna “Link”; los que ya existen se saltan.</div>`;
+  const review = pendingLinks.filter((link) => link.review).length;
+  return `<p class="brief-total"><b>${pendingLinks.length}</b> links nuevos${review ? ` · ${review} por confirmar` : ""}.</p><ul class="import-counts">${avvoLibraryClients().map((client) => [client, pendingLinks.filter((link) => link.clientKey === client.key).length]).filter(([, count]) => count).map(([client, count]) => `<li>${esc(client.name)} <b>${count}</b></li>`).join("")}</ul>`;
+}
+
+function openLinkImport() {
+  pendingLinks = [];
+  openModal(`${modalHeader("Importar lista de links", "Elegí el archivo CSV o pegá la tabla copiada de una hoja de cálculo.")}<form class="modal-body" data-form="link-import"><div class="field-group"><label for="link-file">Archivo CSV</label><input class="field" id="link-file" type="file" accept=".csv,text/csv" data-action="link-file" /></div><div class="field-group"><label for="link-text">O pegá la tabla</label><textarea class="field" id="link-text" data-action="link-preview" placeholder="Cliente, Tipo, Nombre, Link, Nota"></textarea></div><div class="brief-preview" data-link-preview aria-live="polite"></div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">Importar</button></div></form>`);
+}
+
+function showLinkPreview(text) {
+  const box = document.querySelector("[data-link-preview]");
+  if (box) box.innerHTML = linkImportPreview(text);
+}
+
+function importLinks() {
+  if (!pendingLinks.length) { toast("Elegí un archivo o pegá una lista con links nuevos"); return; }
+  const now = nowIso();
+  const count = pendingLinks.length;
+  state.clientLinks.push(...pendingLinks.map((link) => ({
+    id: uid("clientlink"), clientKey: link.clientKey, title: (link.title || domain(link.url)).slice(0, 120), url: link.url,
+    category: CLIENT_LINK_CATEGORIES.includes(link.category) ? link.category : "Otro", note: link.note.slice(0, 500), origin: link.origin.slice(0, 80),
+    important: link.important, review: link.review, createdAt: now, updatedAt: now,
+  })));
+  pendingLinks = [];
+  ui.view = "library";
+  persist(`${count} links importados`); closeModal(); render();
+}
+
+function handleClientLinkAction(action, trigger) {
+  if (action === "open-link-import") { openLinkImport(); return; }
+  if (action === "toggle-link-review") { ui.clientLinksReview = !ui.clientLinksReview; render(); return; }
+  if (action === "copy-stock") { navigator.clipboard?.writeText(stockAsText()).then(() => toast("Resumen copiado"), () => toast("No se pudo copiar")); return; }
+  const link = trigger.dataset.id ? findClientLink(trigger.dataset.id) : null;
+  if (!link) return;
+  if (action === "star-client-link") { link.important = !link.important; persist(link.important ? "Aparece primero" : "Ya no es importante"); render(); }
+  if (action === "confirm-client-link") { link.review = false; persist("Link confirmado"); render(); }
+  if (action === "copy-client-link") navigator.clipboard?.writeText(link.url).then(() => toast("Link copiado"), () => toast("No se pudo copiar"));
 }
 
 function openClientLinkForm(link = null) {
-  const clientKey = link?.clientKey || currentContentClient().key;
-  const clientOptions = avvoContentClients().map((client) => `<option value="${esc(client.key)}" ${client.key === clientKey ? "selected" : ""}>${esc(client.name)}</option>`).join("");
+  const clientKey = link?.clientKey || currentLibraryClient().key;
+  const clientOptions = avvoLibraryClients().map((client) => `<option value="${esc(client.key)}" ${client.key === clientKey ? "selected" : ""}>${esc(client.name)}</option>`).join("");
   const category = link?.category || "Drive";
   openModal(`${modalHeader(link ? "Editar acceso directo" : "Nuevo acceso directo", "Un enlace importante del cliente, a un clic de distancia.")}<form class="modal-body" data-form="client-link" data-id="${esc(link?.id || "")}"><div class="form-grid"><div class="field-group"><label for="client-link-client">Cliente</label><select class="field" id="client-link-client" name="clientKey" required>${clientOptions}</select></div><div class="field-group"><label for="client-link-category">Tipo</label><select class="field" id="client-link-category" name="category">${CLIENT_LINK_CATEGORIES.map((value) => `<option ${value === category ? "selected" : ""}>${value}</option>`).join("")}</select></div><div class="field-group full"><label for="client-link-title">Nombre</label><input class="field" id="client-link-title" name="title" required maxlength="120" value="${esc(link?.title || "")}" placeholder="Ej. Carpeta de fotos en Drive" /></div><div class="field-group full"><label for="client-link-url">Enlace</label><input class="field" id="client-link-url" name="url" required type="text" inputmode="url" autocomplete="url" value="${esc(link?.url || "")}" placeholder="https://…" /></div><div class="field-group full"><label for="client-link-note">Nota opcional</label><textarea class="field" id="client-link-note" name="note" maxlength="500" placeholder="Ej. Contraseña en el gestor, versión final de abril…">${esc(link?.note || "")}</textarea></div><label class="field-group full check-line"><input type="checkbox" name="important" ${link?.important ? "checked" : ""} /> <span>Marcar como importante (aparece primero)</span></label></div><div class="modal-foot"><button class="btn btn-quiet" type="button" data-action="close-modal">Cancelar</button><button class="btn btn-primary" type="submit">${link ? "Guardar cambios" : "Guardar acceso"}</button></div></form>`);
 }
@@ -830,7 +954,7 @@ function openClientLinkForm(link = null) {
 function saveClientLink(form, data) {
   const url = safeUrl(data.url);
   if (!url) { toast("Ingresá un enlace válido"); return; }
-  if (!avvoContentClients().some((client) => client.key === data.clientKey)) { toast("Elegí un cliente"); return; }
+  if (!avvoLibraryClients().some((client) => client.key === data.clientKey)) { toast("Elegí un cliente"); return; }
   if (!Array.isArray(state.clientLinks)) state.clientLinks = [];
   const existing = form.dataset.id ? findClientLink(form.dataset.id) : null;
   const item = {
@@ -841,6 +965,8 @@ function saveClientLink(form, data) {
     category: CLIENT_LINK_CATEGORIES.includes(data.category) ? data.category : "Otro",
     note: String(data.note || "").trim().slice(0, 500),
     important: data.important === "on",
+    origin: data.clientKey === AVVO_ARCHIVE.key ? existing?.origin || "" : "",
+    review: false,
     createdAt: existing?.createdAt || nowIso(),
     updatedAt: nowIso(),
   };
@@ -884,8 +1010,8 @@ function renderCalendar() {
     cells.push(`<article class="calendar-day ${date === todayIso() ? "today" : ""}"><header><span>${day}</span><button data-action="open-calendar-add" data-date="${date}" aria-label="Agregar contenido el ${day}">＋</button></header><div>${items.map((item) => `<button class="calendar-item type-${item.type} ${isAvvoOcean() ? `cat-${esc(item.category || "sin-tipo")}` : ""}" data-action="edit-content-item" data-id="${item.id}"><b>${isAvvoOcean() ? `${esc(creativeTypeLabel(item.category))}${item.assetUrl ? "" : " · falta Canva"}` : contentTypeLabel(item.type)}</b><span>${esc(item.title)}</span>${isAvvoOcean() ? "" : `<small>${esc(item.responsible || "Sin asignar")}</small>`}</button>`).join("")}</div></article>`);
   }
   return `
-    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Las creatividades con fecha. Las que todavía no tienen fecha están en la bandeja de abajo." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions">${avvoClient ? `<button class="btn btn-quiet btn-small" data-action="open-client-library" data-client="${esc(avvoClient.key)}">Accesos de ${esc(avvoClient.name)}</button>` : ""}<button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">${avvoClient ? "＋ Creatividad" : "＋ Publicación"}</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
-    ${avvoClient ? `<nav class="avvo-client-tabs" aria-label="Calendarios por cliente">${avvoContentClients().map((client) => `<button class="${client.key === avvoClient.key ? "active" : ""}" data-action="select-content-client" data-client="${esc(client.key)}">${esc(client.name)}</button>`).join("")}</nav>` : ""}
+    <header class="view-head"><div><h2>${avvoClient ? `Calendario de ${esc(avvoClient.name)}` : "Calendario editorial"}</h2><p>${avvoClient ? "Las creatividades con fecha. Las que todavía no tienen fecha están en la bandeja de abajo." : "Newsletters y publicaciones con materiales y responsables claros."}</p></div><div class="head-actions"><button class="btn ${avvoClient ? "btn-primary" : "btn-quiet"} btn-small" data-action="open-social-form">${avvoClient ? "＋ Creatividad" : "＋ Publicación"}</button>${avvoClient ? "" : `<button class="btn btn-primary btn-small" data-action="open-newsletter-form">＋ Newsletter</button>`}</div></header>
+    ${avvoClient ? avvoClientNav(avvoClient, "calendar") : ""}
     <div class="calendar-toolbar"><button class="btn btn-icon" data-action="calendar-prev" aria-label="Mes anterior">←</button><h3>${esc(title.charAt(0).toUpperCase() + title.slice(1))}</h3><button class="btn btn-icon" data-action="calendar-next" aria-label="Mes siguiente">→</button><button class="text-link" data-action="calendar-today">Ir a hoy</button></div>
     ${avvoClient ? renderUnscheduledTray(avvoClient) : ""}
     <section class="calendar-shell"><div class="calendar-weekdays">${["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => `<span>${day}</span>`).join("")}</div><div class="calendar-grid">${cells.join("")}</div></section>`;
@@ -1077,6 +1203,8 @@ app.addEventListener("click", (event) => {
   if (action === "set-view") setWorkspaceView(trigger.dataset.view);
   if (action === "open-content-client" || action === "select-content-client") { ui.contentClient = trigger.dataset.client || "avvo"; setWorkspaceView("calendar"); }
   if (action === "open-client-library" || action === "select-library-client") { ui.contentClient = trigger.dataset.client || "avvo"; ui.clientLinksQuery = ""; if (ui.view === "library") render(); else setWorkspaceView("library"); }
+  if (action === "open-client-home") { ui.contentClient = trigger.dataset.client || "avvo"; if (ui.view === "client") render(); else setWorkspaceView("client"); }
+  handleClientLinkAction(action, trigger);
   if (action === "open-client-link-form") openClientLinkForm();
   if (action === "select-creatives-client") { ui.contentClient = trigger.dataset.client || "avvo"; render(); }
   if (action === "open-creatives-filter") { ui.creativeFilter = trigger.dataset.filter || "all"; if (trigger.dataset.client) ui.contentClient = trigger.dataset.client; setWorkspaceView("creatives"); }
@@ -1158,6 +1286,7 @@ window.addEventListener("popstate", (event) => {
 document.addEventListener("input", (event) => {
   const action = event.target.dataset.action;
   if (action === "library-search") { ui.libraryQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="library-search"]'); input?.focus(); input?.setSelectionRange(ui.libraryQuery.length, ui.libraryQuery.length); }); }
+  if (action === "link-preview") showLinkPreview(event.target.value);
   if (action === "brief-preview") { const box = document.querySelector("[data-brief-preview]"); if (box) box.innerHTML = briefPreviewMarkup(event.target.value); }
   if (action === "client-links-search") { ui.clientLinksQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="client-links-search"]'); input?.focus(); input?.setSelectionRange(ui.clientLinksQuery.length, ui.clientLinksQuery.length); }); }
   if (action === "task-search") { ui.taskQuery = event.target.value; render(); requestAnimationFrame(() => { const input = document.querySelector('[data-action="task-search"]'); input?.focus(); input?.setSelectionRange(ui.taskQuery.length, ui.taskQuery.length); }); }
@@ -1172,6 +1301,8 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("change", (event) => {
   const action = event.target.dataset.action;
+  if (action === "link-file" && event.target.files?.[0]) event.target.files[0].text().then(showLinkPreview, () => toast("No pudimos leer ese archivo"));
+  if (action === "client-plan") { state.clientPlans[event.target.dataset.client] = { perWeek: Number(event.target.value) || 1 }; persist("Ritmo actualizado"); render(); }
   if (action === "library-sort") { ui.librarySort = event.target.value; render(); }
   if (action === "task-project") { ui.taskProject = event.target.value; render(); }
   if (action === "task-status") { ui.taskStatus = event.target.value; render(); }
@@ -1209,6 +1340,7 @@ document.addEventListener("submit", (event) => {
   if (form.dataset.form === "client-link") saveClientLink(form, data);
   if (form.dataset.form === "creative-canva") saveCreativeCanva(form, data);
   if (form.dataset.form === "brief-import") importBrief();
+  if (form.dataset.form === "link-import") importLinks();
   if (form.dataset.form === "creative-schedule") saveCreativeSchedule(form, data);
   if (form.dataset.form === "task") saveTask(form, data);
   if (form.dataset.form === "social-content") saveSocialContent(form, data);
@@ -1321,8 +1453,8 @@ function saveSocialContent(form, data) {
     ui.contentClient = item.clientKey;
     persist(existing ? "Creatividad actualizada" : item.date ? "Creatividad programada" : "Creatividad guardada sin fecha");
     closeModal();
-    if (ui.view !== "creatives" && item.date) { ui.view = "calendar"; ui.calendarMonth = item.date.slice(0, 7); }
-    else if (ui.view !== "calendar") ui.view = "creatives";
+    if (!["creatives", "client"].includes(ui.view) && item.date) { ui.view = "calendar"; ui.calendarMonth = item.date.slice(0, 7); }
+    else if (!["calendar", "client"].includes(ui.view)) ui.view = "creatives";
     render();
     return;
   }

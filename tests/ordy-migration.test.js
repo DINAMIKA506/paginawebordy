@@ -115,7 +115,7 @@ test("Avvo organiza publicaciones en seis calendarios de cliente", () => {
   for (const client of ["Avvo", "Cranium", "Mauricio", "Vale", "Doctor Vision", "Welldone"]) assert.match(app, new RegExp(client));
   assert.match(app, /function renderAvvoHome/);
   assert.match(app, /data-action="open-content-client"/);
-  assert.match(app, /data-action="select-content-client"/);
+  assert.match(app, /calendar: "select-content-client"/);
   assert.match(app, /name="clientKey"/);
   assert.match(app, /Link de Canva/);
   assert.match(usersApi, /avvocr@gmail\.com/);

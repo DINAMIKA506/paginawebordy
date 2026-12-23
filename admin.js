@@ -1,4 +1,6 @@
 let oceanSaveTimer;
+let oceanChange = 0;
+let oceanSaved = 0;
 let installPrompt;
 
 const ACCESS_MODULES = [
@@ -138,12 +140,31 @@ async function requestPasswordRecovery(data, button) {
 function syncOcean(immediate = false) {
   if (!authUser) return;
   clearTimeout(oceanSaveTimer);
+  const change = (oceanChange += 1);
   const save = async () => {
-    try { await api("/api/ocean", { method: "PUT", body: JSON.stringify({ ocean: state }) }); }
+    try { await api("/api/ocean", { method: "PUT", body: JSON.stringify({ ocean: state }) }); oceanSaved = Math.max(oceanSaved, change); }
     catch (error) { toast("Tus cambios quedaron en este dispositivo; revisá la conexión."); }
   };
   if (immediate) save(); else oceanSaveTimer = setTimeout(save, 650);
 }
+
+// La cuenta de Avvo la usan dos personas. Si la otra guardó algo, se trae antes de seguir
+// editando; nunca mientras haya cambios propios sin guardar o un formulario abierto.
+async function refreshSharedOcean() {
+  const busy = () => oceanChange !== oceanSaved || modalRoot.innerHTML.trim() || document.activeElement?.matches?.("input, textarea, select");
+  if (!sessionActive || !isAvvoOcean() || document.hidden || busy()) return;
+  try {
+    const { ocean } = await api("/api/ocean");
+    if (!ocean?.settings || busy()) return;
+    const fresh = normalizeOceanState(ocean);
+    if (JSON.stringify(fresh) === JSON.stringify(state)) return;
+    state = fresh;
+    render();
+  } catch {}
+}
+document.addEventListener("visibilitychange", refreshSharedOcean);
+window.addEventListener("focus", refreshSharedOcean);
+setInterval(refreshSharedOcean, 45000);
 
 async function startPublicChat(data, button) {
   button.disabled = true;
