@@ -1099,4 +1099,4 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
   .stock-mini :is(th, td) { padding-inline: 4px; }
   .stock-mini tbody th { white-space: nowrap; font-size: 13px; }
 }
-.brand-avvo .workspace-main { overflow-x: clip; }
+.preview-card { position: relative; overflow: hidden; }
