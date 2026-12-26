@@ -12,7 +12,8 @@ const ACCESS_MODULES = [
   ["clients", "Clientes internos"],
   ["stock", "Stock de piezas"],
   ["portfolio", "Portafolio"],
-  ["impronte", "Acceso Impronte"]
+  ["impronte", "Acceso Impronte"],
+  ["agenda", "Agenda personal"]
 ];
 const BASE_PLATFORM_MODULES = new Set(["library", "tasks"]);
 
@@ -30,6 +31,13 @@ async function api(path, options = {}) {
     throw error;
   }
   return payload;
+}
+
+// Las cuentas con la agenda activada entran directo a ella. "/?espacio=1" abre el espacio Ordy normal.
+function openAgendaIfEnabled() {
+  if (!sessionActive || authUser?.mustChangePassword || !moduleEnabled("agenda") || new URLSearchParams(location.search).has("espacio")) return false;
+  location.replace("/agenda");
+  return true;
 }
 
 async function initializeOrdy() {
@@ -67,6 +75,7 @@ async function initializeOrdy() {
       }
     }
   }
+  if (openAgendaIfEnabled()) return;
   render();
   if (!sessionActive && location.pathname === "/" && location.hash === "#pedir") openRequest();
   if (chatSession?.token) refreshChatBadge();
@@ -85,6 +94,7 @@ async function handleLogin(data, button) {
     state.settings.userName = authUser.displayName;
     if (!saved.ocean) state.settings.spaceName = `Océano de ${authUser.displayName}`;
     closeModal();
+    if (openAgendaIfEnabled()) return;
     render();
     if (authUser.mustChangePassword) openChangePassword();
   } catch (error) {
@@ -385,6 +395,7 @@ async function saveChangedPassword(data, button) {
     await api("/api/auth/password", { method: "POST", body: JSON.stringify({ password: data.password }) });
     authUser.mustChangePassword = false;
     closeModal();
+    if (openAgendaIfEnabled()) return;
     toast("Contraseña actualizada");
   } catch (error) { toast(error.message); button.disabled = false; }
 }

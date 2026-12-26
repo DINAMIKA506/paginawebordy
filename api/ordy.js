@@ -30,6 +30,7 @@ const RUTAS = {
   "chat/start":         () => require("../lib/chat/start.js"),
   "chat/message":       () => require("../lib/chat/message.js"),
   "ocean":              () => require("../lib/ocean.js"),
+  "agenda":             () => require("../lib/agenda.js"),
   "requests":           () => require("../lib/requests.js"),
   "reset":              () => require("../lib/reset.js"),
   "auth/login":         () => require("../lib/auth/login.js"),

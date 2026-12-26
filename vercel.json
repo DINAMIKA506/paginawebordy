@@ -24,6 +24,10 @@
       "destination": "/api/ordy?ruta=:ruta*"
     },
     {
+      "source": "/agenda",
+      "destination": "/agenda.html"
+    },
+    {
       "source": "/admin",
       "destination": "/index.html"
     },
