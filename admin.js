@@ -27,6 +27,7 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(payload.message || "No pudimos completar esta acción.");
     error.code = payload.error;
+    if (payload.accessToken) error.accessToken = payload.accessToken;
     error.status = response.status;
     throw error;
   }
@@ -394,9 +395,14 @@ async function saveResetPassword(data, button) {
   if (data.password !== data.confirmation) { toast("Las contraseñas no coinciden."); return; }
   button.disabled = true;
   try {
-    await api("/api/reset", { method: "POST", body: JSON.stringify({ accessToken: data.accessToken, password: data.password }) });
+    await api("/api/reset", { method: "POST", body: JSON.stringify({ accessToken: data.accessToken, tokenHash: data.tokenHash, password: data.password }) });
     app.innerHTML = `<main class="admin-gate"><img src="/assets/ordy/logo-horizontal.png" alt="Ordy" /><section class="entry-card"><span class="entry-kicker">Acceso recuperado</span><h1>Tu contraseña ya cambió</h1><p>Ya podés entrar a tu océano con la nueva contraseña.</p><a class="btn btn-primary request-wide" href="/">Entrar a Ordy</a></section></main>`;
-  } catch (error) { toast(error.message); button.disabled = false; }
+  } catch (error) {
+    const retry = document.querySelector('[data-form="reset-password"] [name="accessToken"]');
+    if (error.accessToken && retry) retry.value = error.accessToken;
+    toast(error.message);
+    button.disabled = false;
+  }
 }
 
 async function saveChangedPassword(data, button) {
@@ -570,7 +576,8 @@ function openSecretResult(title, copy, value, secondary = "") {
 function renderResetPassword() {
   const hash = new URLSearchParams(location.hash.replace(/^#/, ""));
   const accessToken = ["recovery", "invite"].includes(hash.get("type")) ? hash.get("access_token") || "" : "";
-  app.innerHTML = `<main class="admin-gate"><img src="/assets/ordy/logo-horizontal.png" alt="Ordy" /><section class="entry-card"><span class="entry-kicker">Acceso seguro</span><h1>Nueva contraseña</h1><p>Elegí una contraseña de al menos 10 caracteres.</p><form class="entry-form" data-form="reset-password"><input type="hidden" name="accessToken" value="${esc(accessToken)}" /><label>Nueva contraseña<input class="field" name="password" type="password" minlength="10" required autocomplete="new-password" /></label><label>Confirmala<input class="field" name="confirmation" type="password" minlength="10" required autocomplete="new-password" /></label><button class="btn btn-primary" type="submit">Guardar contraseña</button></form><a class="admin-back" href="/">← Volver a Ordy</a></section></main>`;
+  const tokenHash = accessToken ? "" : hash.get("token_hash") || "";
+  app.innerHTML = `<main class="admin-gate"><img src="/assets/ordy/logo-horizontal.png" alt="Ordy" /><section class="entry-card"><span class="entry-kicker">Acceso seguro</span><h1>Nueva contraseña</h1><p>Elegí una contraseña de al menos 10 caracteres.</p><form class="entry-form" data-form="reset-password"><input type="hidden" name="accessToken" value="${esc(accessToken)}" /><input type="hidden" name="tokenHash" value="${esc(tokenHash)}" /><label>Nueva contraseña<input class="field" name="password" type="password" minlength="10" required autocomplete="new-password" /></label><label>Confirmala<input class="field" name="confirmation" type="password" minlength="10" required autocomplete="new-password" /></label><button class="btn btn-primary" type="submit">Guardar contraseña</button></form><a class="admin-back" href="/">← Volver a Ordy</a></section></main>`;
 }
 
 async function refreshChatBadge() {

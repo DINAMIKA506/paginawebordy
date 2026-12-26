@@ -95,3 +95,37 @@ test("la agenda está conectada a Ordy y no lleva datos de ninguna clienta en el
   assert.match(read("agenda.html"), /noindex/);
   assert.match(read("supabase/agenda.sql"), /enable row level security/);
 });
+
+test("los enlaces de contraseña abren Ordy y no el sitio principal del proyecto compartido", async () => {
+  const { passwordLink } = require("../lib/_supabase.js");
+  const req = { headers: { origin: "https://ordy.test", host: "ordy.test" } };
+  assert.equal(passwordLink(req, { hashed_token: "a".repeat(40), action_link: "https://supabase.test/verify" }), `https://ordy.test/reset#type=recovery&token_hash=${"a".repeat(40)}`);
+  const previo = { fetch: global.fetch, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SECRET_KEY };
+  process.env.SUPABASE_URL = "https://supabase.test"; process.env.SUPABASE_SECRET_KEY = "sb_secret_x";
+  let usado = false; const pasos = [];
+  global.fetch = async (url, options = {}) => {
+    const ruta = new URL(url).pathname; pasos.push(`${options.method || "GET"} ${ruta}`);
+    const responder = (payload, status = 200) => ({ ok: status < 300, status, text: async () => JSON.stringify(payload) });
+    if (ruta === "/auth/v1/verify") { if (usado) return responder({ msg: "expired" }, 403); usado = true; return responder({ access_token: "sesion" }); }
+    if (ruta === "/auth/v1/user" && options.method === "PUT" && JSON.parse(options.body).password === "repetida-1234") return responder({ msg: "Usá otra contraseña" }, 422);
+    return responder({ id: "u-1" });
+  };
+  const pedir = async (body) => {
+    const res = { setHeader() {}, end(b) { this.json = JSON.parse(b); } };
+    await require("../lib/reset.js")({ method: "POST", body, headers: { origin: "https://ordy.test", host: "ordy.test" } }, res);
+    return { status: res.statusCode, ...res.json };
+  };
+  try {
+    const tokenHash = "a".repeat(40);
+    assert.equal((await pedir({ tokenHash, password: "corta" })).status, 400);
+    assert.equal(usado, false, "una contraseña corta no gasta el enlace");
+    const fallo = await pedir({ tokenHash, password: "repetida-1234" });
+    assert.equal(fallo.status, 422);
+    assert.equal((await pedir({ accessToken: fallo.accessToken, password: "nueva-segura-1" })).status, 200);
+    assert.match((await pedir({ tokenHash, password: "nueva-segura-1" })).message, /ya se usó o venció/);
+    assert.ok(pasos.includes("PATCH /rest/v1/ordy_profiles"));
+  } finally {
+    global.fetch = previo.fetch;
+    for (const [k, v] of [["SUPABASE_URL", previo.url], ["SUPABASE_SECRET_KEY", previo.key]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
+});
