@@ -3,7 +3,7 @@
 
 create table if not exists public.ordy_agenda_docs (
   user_id uuid not null references public.ordy_profiles(id) on delete cascade,
-  collection text not null check (collection in ('clients','ev','pay','months','inbox','stk','meta','archivos')),
+  collection text not null check (collection in ('clients','ev','pay','months','inbox','stk','meta','weeks','goals','archivos')),
   doc_id text not null check (doc_id ~ '^[A-Za-z0-9_-]{1,80}$'),
   data jsonb not null check (jsonb_typeof(data) = 'object'),
   version integer not null default 1,

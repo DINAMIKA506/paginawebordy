@@ -1,4 +1,4 @@
-const CACHE = "ordy-shell-v7";
+const CACHE = "ordy-shell-v8";
 const SHELL = ["/", "/styles.css", "/admin.js", "/theme-contrast.js", "/creative-brief.js", "/avvo-stock.js", "/app.js", "/brand-logo.png", "/brand-avatar.png", "/ordy-desk.png"];
 
 self.addEventListener("install", (event) => {
