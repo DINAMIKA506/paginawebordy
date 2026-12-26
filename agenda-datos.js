@@ -12,7 +12,7 @@
     const payload = await response.json().catch(() => ({ message: "Respuesta inválida del servidor." }));
     if (payload.error === "account_changed") { location.replace("/"); }
     if (response.status === 401) { location.replace("/"); }
-    if (response.status === 403) { location.replace("/?espacio=1"); }
+    if (response.status === 403) { location.replace("/"); }
     if (!response.ok) throw Object.assign(new Error(payload.message || "No pudimos guardar."), { code: payload.error });
     return payload;
   }

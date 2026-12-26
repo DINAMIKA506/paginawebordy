@@ -35,9 +35,9 @@ async function api(path, options = {}) {
   return payload;
 }
 
-// Las cuentas con la agenda activada entran directo a ella. "/?espacio=1" abre el espacio Ordy normal.
+// En las cuentas con la agenda activada, la agenda es su espacio: el de base no se muestra.
 function openAgendaIfEnabled() {
-  if (!sessionActive || authUser?.mustChangePassword || !moduleEnabled("agenda") || new URLSearchParams(location.search).has("espacio")) return false;
+  if (!sessionActive || authUser?.mustChangePassword || !moduleEnabled("agenda")) return false;
   location.replace("/agenda");
   return true;
 }

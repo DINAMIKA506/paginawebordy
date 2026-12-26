@@ -453,7 +453,7 @@ function navButton(view, label) {
 }
 
 function workspaceNavButtons() {
-  return `${moduleEnabled("agenda") ? `<a class="btn btn-small" href="/agenda">Mi agenda</a>` : ""}${navButton("home", "Inicio")}${isAvvoOcean() ? navButton("stock", "Stock") + navButton("client", "Clientes") + navButton("creatives", "Creatividades") : ""}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", isAvvoOcean() ? "Links" : "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
+  return `${navButton("home", "Inicio")}${isAvvoOcean() ? navButton("stock", "Stock") + navButton("client", "Clientes") + navButton("creatives", "Creatividades") : ""}${moduleEnabled("content") ? navButton("calendar", "Calendario") : ""}${moduleEnabled("tasks") ? navButton("tasks", "Tareas") : ""}${moduleEnabled("team") ? navButton("team", "Equipo") : ""}${moduleEnabled("library") || isAvvoOcean() ? navButton("library", isAvvoOcean() ? "Links" : "Biblioteca") : ""}${moduleEnabled("quick") ? navButton("quick", "Accesos") : ""}${navButton("settings", "Apariencia")}`;
 }
 
 function setWorkspaceView(view, pushHistory = true) {
