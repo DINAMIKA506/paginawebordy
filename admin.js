@@ -40,10 +40,20 @@ function openAgendaIfEnabled() {
   return true;
 }
 
+// El panel sigue en modo consulta. "/admin?nueva=agenda" abre, a propósito, el formulario para una cuenta con agenda.
+function openAgendaAccountForm() {
+  if (new URLSearchParams(location.search).get("nueva") !== "agenda" || !adminData?.users || !adminData?.contacts) return;
+  history.replaceState(null, "", "/admin");
+  openCreateUser();
+  const input = document.querySelector('[data-form="create-user"] [name="module_agenda"]');
+  if (input) input.checked = true;
+}
+
 async function initializeOrdy() {
   if (location.pathname.startsWith("/admin") || location.pathname.startsWith("/admi")) {
     renderAdmin();
     await loadAdminDashboard();
+    openAgendaAccountForm();
     return;
   }
   if (location.pathname.startsWith("/reset")) {
@@ -294,6 +304,7 @@ async function handleAdminLogin(data, button) {
     adminData = null;
     renderAdmin();
     await loadAdminDashboard();
+    openAgendaAccountForm();
   } catch (error) {
     toast(error.message);
     button.disabled = false;
