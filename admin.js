@@ -21,9 +21,10 @@ async function api(path, options = {}) {
   const response = await fetch(path, {
     credentials: "same-origin",
     ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    headers: { "Content-Type": "application/json", ...(authUser?.id && !path.startsWith("/api/auth/login") ? { "X-Ordy-Cuenta": authUser.id } : {}), ...(options.headers || {}) },
   });
   const payload = await response.json().catch(() => ({ ok: false, message: "Respuesta inválida del servidor." }));
+  if (response.status === 409 && payload.error === "account_changed") location.replace("/");
   if (!response.ok) {
     const error = new Error(payload.message || "No pudimos completar esta acción.");
     error.code = payload.error;
@@ -77,7 +78,9 @@ async function initializeOrdy() {
     }
   }
   if (openAgendaIfEnabled()) return;
+  if (!sessionActive && !clientServiceUnavailable) await loadSavedAccounts();
   render();
+  if (sessionActive && authUser.mustChangePassword) openChangePassword();
   if (!sessionActive && location.pathname === "/" && location.hash === "#pedir") openRequest();
   if (chatSession?.token) refreshChatBadge();
 }
@@ -112,10 +115,38 @@ async function handleLogin(data, button) {
   }
 }
 
+// Cuentas que ya entraron en este aparato: se puede volver a ellas sin contraseña.
+let savedAccounts = [];
+async function loadSavedAccounts() {
+  try { savedAccounts = await window.OrdyCuentas.guardadas(); } catch { savedAccounts = []; }
+}
+
+function savedAccountsMarkup() {
+  return savedAccounts.length ? `<div class="saved-accounts"><b>Tus cuentas en este aparato</b>${savedAccounts.map((item) => `<button class="btn btn-quiet request-wide" data-action="switch-account" data-id="${esc(item.id)}">Entrar como ${esc(item.name || item.email)}</button>`).join("")}</div>` : "";
+}
+
+async function switchAccount(id, button) {
+  button.disabled = true;
+  try { await window.OrdyCuentas.cambiar(id); }
+  catch (error) { await loadSavedAccounts(); render(); toast(error.message); }
+}
+
+// Antes de cambiar de cuenta se guarda lo pendiente. Si no se pudo, no se cambia.
+async function flushOcean() {
+  if (!authUser || oceanChange === oceanSaved) return;
+  clearTimeout(oceanSaveTimer);
+  const change = oceanChange;
+  await api("/api/ocean", { method: "PUT", body: JSON.stringify({ ocean: state }) });
+  oceanSaved = Math.max(oceanSaved, change);
+}
+window.OrdyCuentas?.antesDeCambiar(flushOcean);
+
 async function logout() {
+  try { await flushOcean(); } catch {}
   try { await api("/api/auth/logout", { method: "POST", body: "{}" }); } catch {}
   sessionActive = false;
   authUser = null;
+  await loadSavedAccounts();
   ui.view = "home";
   closeModal();
   render();
@@ -429,7 +460,7 @@ function renderAdmin() {
     return;
   }
   const unread = adminData.conversations.reduce((sum, item) => sum + Number(item.unread || 0), 0);
-  app.innerHTML = `<main class="admin-shell"><aside class="admin-sidebar"><img class="sidebar-logo" src="/assets/ordy/logo-horizontal.png" alt="Ordy" /><span class="admin-label">ADMINISTRACIÓN</span><nav class="side-nav">${adminNav("resumen", "⌂", "Resumen")}${adminNav("chats", "◌", "Chats", unread || "")}${adminNav("seguimiento", "⇢", "Seguimiento")}${adminNav("solicitudes", "▤", "Solicitudes", adminData.requests.length || "")}${adminNav("accesos", "⚿", "Cuentas y accesos")}</nav><div class="side-foot"><button class="btn btn-small" data-action="install-app">Instalar Ordy</button><button class="btn btn-small" data-action="admin-logout">Cerrar sesión</button><a href="/">Ver página pública →</a></div></aside><section class="admin-main"><header class="admin-top"><div><span>Panel de la creadora</span><h1>Tu centro de control</h1></div><button class="btn btn-quiet btn-small" data-action="refresh-admin">↻ Actualizar</button></header><div class="admin-content">${renderAdminSection()}</div></section></main>`;
+  app.innerHTML = `<main class="admin-shell"><aside class="admin-sidebar"><img class="sidebar-logo" src="/assets/ordy/logo-horizontal.png" alt="Ordy" /><span class="admin-label">ADMINISTRACIÓN</span><nav class="side-nav">${adminNav("resumen", "⌂", "Resumen")}${adminNav("chats", "◌", "Chats", unread || "")}${adminNav("seguimiento", "⇢", "Seguimiento")}${adminNav("solicitudes", "▤", "Solicitudes", adminData.requests.length || "")}${adminNav("accesos", "⚿", "Cuentas y accesos")}</nav><div class="side-foot"><button class="btn btn-small" data-action="open-accounts">Cambiar de cuenta</button><button class="btn btn-small" data-action="install-app">Instalar Ordy</button><button class="btn btn-small" data-action="admin-logout">Cerrar sesión</button><a href="/">Ver página pública →</a></div></aside><section class="admin-main"><header class="admin-top"><div><span>Panel de la creadora</span><h1>Tu centro de control</h1></div><div class="admin-top-actions"><button class="btn btn-quiet btn-small" data-action="open-accounts">Cambiar de cuenta</button><button class="btn btn-quiet btn-small" data-action="refresh-admin">↻ Actualizar</button></div></header><div class="admin-content">${renderAdminSection()}</div></section></main>`;
 }
 
 function renderAdminSection() {

@@ -681,6 +681,8 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
 /* Modal and feedback */
 .modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 63, .54); backdrop-filter: blur(8px); }
 .modal { width: min(620px, 100%); max-height: min(820px, calc(100vh - 40px)); overflow: auto; border-radius: 25px; background: white; box-shadow: 0 30px 90px rgba(15,23,63,.28); }
+.saved-accounts { display: grid; gap: 8px; margin-bottom: 18px; }
+.admin-top-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .modal-small { width: min(480px, 100%); }
 .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 22px 24px 15px; }
 .modal-head h2 { margin: 0; font-size: 24px; letter-spacing: -.04em; }
@@ -730,6 +732,7 @@ h1, h2, h3, h4, h5, h6, .btn, .brand { font-family: "Nunito Sans", "Open Sans", 
   .side-foot { padding-left: 0; padding-right: 0; }
   .side-foot button { font-size: 0; }
   .side-foot button::after { content: "↩"; font-size: 18px; }
+  .side-foot button[data-action="open-accounts"]::after, .admin-sidebar .side-foot button[data-action="open-accounts"]::after { content: "⇄"; }
   .home-grid, .settings-grid { grid-template-columns: 1fr; }
   .preview-card { position: static; min-height: 280px; }
   .link-grid { grid-template-columns: 1fr; }

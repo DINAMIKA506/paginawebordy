@@ -41,7 +41,7 @@ label{display:grid;gap:6px;font-weight:700;font-size:14px}
 .top{--ink:#55620a;color:var(--ink);background:linear-gradient(#f1f3a4,#f1f3a4cc 70%,#f1f3a400)}
 .top .w{display:grid;grid-template-columns:auto 1fr;gap:12px 48px;align-items:center}
 .top h1{font-size:15px;font-weight:300;letter-spacing:.2em;padding-block:26px 30px;line-height:1.4}
-.top h1 span{display:block;font:700 clamp(46px,5vw,62px)/1 var(--m);letter-spacing:-.03em;text-transform:none;padding:0;color:#c02559}
+.top h1 span{display:block;font:700 clamp(46px,5vw,62px)/1 var(--m);letter-spacing:-.03em;text-transform:none;padding:0;color:#c02559;cursor:pointer}
 .caps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:flex-start;height:196px;align-self:start;padding-inline:14px}
 .caps button{position:relative;flex:1 0 54px;height:122px;margin-top:-34px;border:1px solid #ffffff90;border-radius:999px;padding:0 0 20px;display:flex;align-items:flex-end;justify-content:center;font:700 13px var(--m);letter-spacing:.08em;color:#0b5557;box-shadow:inset 5px 0 10px -4px #ffffffb0,inset -6px 0 12px -5px #7ea80080,inset 0 -6px 10px #ffffff90,0 14px 24px -12px #6d8a0090;transition:height .25s}
 .caps button:nth-child(3n+1){background:linear-gradient(#f6ef4e,#efe000 25%,#8fd43a 50%,#86e9e2 76%,#eefaf4)}
@@ -57,7 +57,7 @@ label{display:grid;gap:6px;font-weight:700;font-size:14px}
 </style>
 <header class="top"><div class="w"><h1>La agenda de <span id="nombre">&nbsp;</span></h1><nav class="caps" id="caps" aria-label="Meses"></nav></div></header>
 <div class="w tabw"><div class="tabs" role="tablist" id="tabs">
-<button role="tab" data-v="hoy">Hoy</button><button role="tab" data-v="semana">Semana</button><button role="tab" data-v="mes">Mes</button><button role="tab" data-v="clientes">Clientes</button><button role="tab" data-v="personal">Personal</button><button role="tab" data-v="pagos">Pagos</button><button role="tab" data-v="stickers">Stickers</button></div><div class="cta"><button id="insB">Instalar Ordy</button><a href="/?espacio=1">Mi espacio</a><button id="salir">Salir</button></div></div>
+<button role="tab" data-v="hoy">Hoy</button><button role="tab" data-v="semana">Semana</button><button role="tab" data-v="mes">Mes</button><button role="tab" data-v="clientes">Clientes</button><button role="tab" data-v="personal">Personal</button><button role="tab" data-v="pagos">Pagos</button><button role="tab" data-v="stickers">Stickers</button></div><div class="cta"><button id="cuB">Cambiar de cuenta</button><button id="insB">Instalar Ordy</button><a href="/?espacio=1">Mi espacio</a><button id="salir">Salir</button></div></div>
 
 <style>
 main{padding-bottom:72px}
@@ -340,6 +340,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:700;font-size:14px;margi
  <div class="acts"><button type="button" class="lite" id="pDel">Borrar</button><span><button type="button" data-x>Cancelar</button><button class="go">Guardar</button></span></div></form></dialog>
 <div class="toast" id="toast" role="status" hidden><span id="tM"></span><button id="tU">Deshacer</button></div>
 
+<script src="/cuentas.js"></script>
 <script src="/agenda-datos.js"></script>
 <script>
 {
@@ -571,7 +572,8 @@ let instalar=null;const instalada=matchMedia('(display-mode: standalone)').match
 $('insB').hidden=!!instalada;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e});addEventListener('appinstalled',()=>$('insB').hidden=true);
 $('insB').onclick=async()=>{if(instalar){await instalar.prompt();instalar=null}else toast(/^((?!chrome|android).)*safari/i.test(navigator.userAgent)?'En Safari: menú Archivo, Agregar al Dock.':'Abrí el menú del navegador y elegí Instalar Ordy.')};
-$('salir').onclick=async()=>{saveN();saveW();norte();await q;try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.replace('/')};
+const guardaTodo=async()=>{const a=q;saveN();saveW();norte();const b=q;await a;if(b!==a&&await b===false)throw Error('No se pudo guardar lo último. Probá de nuevo.')};window.OrdyCuentas.antesDeCambiar(guardaTodo);$('cuB').onclick=$('nombre').onclick=()=>window.OrdyCuentas.abrir('rosa');
+$('salir').onclick=async()=>{try{await guardaTodo()}catch{}try{await fetch('/api/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch{}location.replace('/')};
 
 /* traer agenda */
 const COLS=['clients','ev','pay','months','inbox','stk','meta','weeks','goals'];

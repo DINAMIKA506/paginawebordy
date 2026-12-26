@@ -35,6 +35,7 @@ const RUTAS = {
   "reset":              () => require("../lib/reset.js"),
   "auth/login":         () => require("../lib/auth/login.js"),
   "auth/logout":        () => require("../lib/auth/logout.js"),
+  "auth/accounts":      () => require("../lib/auth/accounts.js"),
   "auth/me":            () => require("../lib/auth/me.js"),
   "auth/password":      () => require("../lib/auth/password.js"),
   "auth/recover":       () => require("../lib/auth/recover.js"),

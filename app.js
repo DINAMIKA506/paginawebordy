@@ -406,6 +406,7 @@ function renderLanding() {
             <span class="entry-kicker">Bienvenido a Ordy</span>
             <h2>Entrá a tu océano</h2>
             <p>Ingresá con tu correo y la contraseña que vos elegiste.</p>
+            ${savedAccountsMarkup()}
             <form data-form="login" class="entry-form">
               <label>Correo<input class="field" name="username" type="email" autocomplete="username" required placeholder="tu@correo.com" /></label>
               <label>Contraseña<input class="field" name="password" type="password" autocomplete="current-password" required placeholder="••••••••" /></label>
@@ -483,13 +484,13 @@ function renderWorkspace() {
         <nav class="side-nav workspace-nav" aria-label="Navegación del espacio">
           ${workspaceNavButtons()}
         </nav>
-        <div class="side-foot"><div class="pilot-badge"><b>Tu océano</b><br />Los cambios se guardan en tu cuenta.</div><button class="btn btn-small" data-action="install-app">Instalar Ordy</button><button class="btn btn-small" data-action="logout">Cerrar sesión</button></div>
+        <div class="side-foot"><div class="pilot-badge"><b>Tu océano</b><br />Los cambios se guardan en tu cuenta.</div><button class="btn btn-small" data-action="open-accounts">Cambiar de cuenta</button><button class="btn btn-small" data-action="install-app">Instalar Ordy</button><button class="btn btn-small" data-action="logout">Cerrar sesión</button></div>
       </aside>
       <section class="workspace-main">
         <header class="workspace-top">
           <div class="mobile-workspace-tools">
             ${ui.view !== "home" ? `<button class="mobile-back" data-action="workspace-back">← Inicio</button>` : `<span class="mobile-current">Inicio</span>`}
-            <details class="mobile-nav-menu"><summary>Secciones</summary><nav class="mobile-nav-list" aria-label="Secciones del espacio">${workspaceNavButtons()}</nav></details>
+            <details class="mobile-nav-menu"><summary>Secciones</summary><nav class="mobile-nav-list" aria-label="Secciones del espacio">${workspaceNavButtons()}<button data-action="open-accounts">Cambiar de cuenta</button></nav></details>
           </div>
           <div class="space-title"><span class="avatar"><img src="${esc(s.avatar || ORDY_ASSETS.avatar)}" alt="Ordy" /></span><div><h1>${esc(s.spaceName)}</h1><p>${esc(s.spacePhrase)}</p></div></div>
           <div class="top-controls"><span class="save-state">● Guardado en Ordy</span><button class="btn btn-quiet btn-small" data-action="quick-add">${isAvvoOcean() ? "＋ Creatividad" : "＋ Agregar"}</button></div>
@@ -1200,6 +1201,8 @@ app.addEventListener("click", (event) => {
   if (action === "toggle-user-access") toggleAdminUser(trigger.dataset.id, trigger.dataset.active === "true");
   if (action === "copy-secret") navigator.clipboard.writeText(trigger.dataset.value).then(() => toast("Copiado de forma segura"));
   if (action === "logout") logout();
+  if (action === "open-accounts") window.OrdyCuentas.abrir();
+  if (action === "switch-account") switchAccount(trigger.dataset.id, trigger);
   if (action === "set-view") setWorkspaceView(trigger.dataset.view);
   if (action === "open-content-client" || action === "select-content-client") { ui.contentClient = trigger.dataset.client || "avvo"; setWorkspaceView("calendar"); }
   if (action === "open-client-library" || action === "select-library-client") { ui.contentClient = trigger.dataset.client || "avvo"; ui.clientLinksQuery = ""; if (ui.view === "library") render(); else setWorkspaceView("library"); }

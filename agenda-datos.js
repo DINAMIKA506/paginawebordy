@@ -5,10 +5,12 @@
   let pendientes = 0;
   let cambios = 0;
   let leyendo = null;
+  let cuenta = "";
 
   async function pedir(options) {
-    const response = await fetch("/api/agenda", { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json" } });
+    const response = await fetch("/api/agenda", { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", ...(cuenta ? { "X-Ordy-Cuenta": cuenta } : {}) } });
     const payload = await response.json().catch(() => ({ message: "Respuesta inválida del servidor." }));
+    if (payload.error === "account_changed") { location.replace("/"); }
     if (response.status === 401) { location.replace("/"); }
     if (response.status === 403) { location.replace("/?espacio=1"); }
     if (!response.ok) throw Object.assign(new Error(payload.message || "No pudimos guardar."), { code: payload.error });
@@ -25,6 +27,7 @@
     if (leyendo) return leyendo;
     const marca = cambios;
     leyendo = pedir({ method: "GET" }).then((payload) => {
+      cuenta = payload.cuenta || cuenta;
       if (pendientes || marca !== cambios) return payload; // no pisar algo que se está guardando
       const antes = new Map(docs);
       const tocadas = new Set();
